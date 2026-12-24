@@ -40,8 +40,10 @@ async function finishWithWrongAnswers(page: Page): Promise<void> {
   const item = [...BANK.gist_items, ...BANK.our_unique_items].find(
     (q) => q.stem === stem && q.options.every((o, i) => o.text === texts[i])
   );
-  expect(item?.answer, `題庫裡找不到抽到的這一題或它沒有答案：${stem}`).toBeTruthy();
-  const wrong = item!.options.find((o) => o.key !== item!.answer)!.key;
+  // 任一個都給分的題目沒有 answer，是 accepted_answers
+  const accepted: (string | null | undefined)[] = (item as { accepted_answers?: string[] } | undefined)?.accepted_answers ?? [item?.answer];
+  expect(accepted[0], `題庫裡找不到抽到的這一題或它沒有答案：${stem}`).toBeTruthy();
+  const wrong = item!.options.find((o) => !accepted.includes(o.key))!.key;
   await page.getByTestId(`option-${wrong}`).click();
   await page.getByRole('button', { name: /完成測驗/i }).click();
 }

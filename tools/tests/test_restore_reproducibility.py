@@ -8,6 +8,7 @@
 # 這裡用快照 + 工具裡的修正表 + 題庫重組整份 manifest，與 committed 的檔案逐字比對：
 # 手改 manifest 的任何一個字、改了工具的表或題庫卻沒有重組，這裡都會轉紅。
 # 守不到的：快照本身（只能由 --verify 對照 PDF），以及把快照與 manifest 一起改的協同修改。
+import itertools
 import copy
 import dataclasses
 import re
@@ -115,6 +116,11 @@ def test_the_snapshot_has_exactly_the_shape_the_extractor_produces(snapshot):
                 assert R._tidy(text) == text, f'第 {q["number"]} 題的文字不是擷取器的輸出：{text!r}'
 
 
+# 答案欄能出現的寫法：一個字母，或官方公告兩個都給分時的「B或D」（兩個不同、照字母順序）。
+# 這裡自己列，不借擷取器的規則：擷取器放寬了，這裡要擋得住
+TABLE_ANSWERS = frozenset('ABCD') | {f'{a}或{b}' for a, b in itertools.combinations('ABCD', 2)}
+
+
 def _table_layout_problems(q: dict) -> list[str]:
     # 表格版面（ipas_exam_pdf）擷取出來一定是這個樣子：頁碼從 1 起、沒有欄、答案與選項正好 A–D；
     # 文字是一行、字與字之間最多一個空格、頭尾沒有空白，也沒有擷取器會擋下的特殊字元
@@ -123,8 +129,8 @@ def _table_layout_problems(q: dict) -> list[str]:
         problems.append(f'page {q["page"]!r} 不是從 1 起的頁碼')
     if q['column'] is not None:
         problems.append(f'column {q["column"]!r}：表格版面沒有欄')
-    if q['answer'] not in ('A', 'B', 'C', 'D'):
-        problems.append(f'答案 {q["answer"]!r} 不是 A–D')
+    if q['answer'] not in TABLE_ANSWERS:
+        problems.append(f'答案 {q["answer"]!r} 不是 A–D，也不是「B或D」這種寫法')
     if [o['key'] for o in q['options']] != ['A', 'B', 'C', 'D']:
         problems.append('選項不是正好 A–D')
     for text in [q['stem'], *(o['text'] for o in q['options'])]:
@@ -141,6 +147,7 @@ TABLE_QUESTION = {'number': 8, 'page': 2, 'column': None, 'answer': 'C', 'stem':
 
 def test_the_table_layout_shape_passes_what_the_extractor_writes():
     assert _table_layout_problems(TABLE_QUESTION) == []
+    assert _table_layout_problems({**TABLE_QUESTION, 'answer': 'B或D'}) == []
 
 
 @pytest.mark.parametrize(('change', 'problem'), [
@@ -149,6 +156,9 @@ def test_the_table_layout_shape_passes_what_the_extractor_writes():
     ({'column': 'left'}, 'column'),
     ({'answer': 'E'}, '答案'),
     ({'answer': 'AB'}, '答案'),
+    ({'answer': 'D或B'}, '答案'),
+    ({'answer': 'B或B'}, '答案'),
+    ({'answer': 'B或C或D'}, '答案'),
     ({'options': [{'key': k, 'text': '選項'} for k in 'ABC']}, '選項不是正好 A–D'),
     ({'options': [{'key': k, 'text': '選項'} for k in 'ABDC']}, '選項不是正好 A–D'),
     ({'stem': '題幹  兩個空白'}, '空白或斷行'),
@@ -158,7 +168,7 @@ def test_the_table_layout_shape_passes_what_the_extractor_writes():
     ({'stem': '題幹\u3000全形空白'}, '空白或斷行'),
     ({'stem': ''}, '空白或斷行'),
     ({'options': [{'key': k, 'text': '選項\u200b'} for k in 'ABCD']}, '特殊字元'),
-], ids=['page-0', 'page-as-text', 'column', 'answer-e', 'two-answers', 'three-options', 'options-out-of-order',
+], ids=['page-0', 'page-as-text', 'column', 'answer-e', 'two-answers', 'either-backwards', 'either-repeated', 'either-of-three', 'three-options', 'options-out-of-order',
         'double-space', 'leading-space', 'trailing-space', 'newline', 'ideographic-space', 'empty', 'zero-width'])
 def test_the_table_layout_shape_blocks_hand_edits(change, problem):
     # 快照只有 --verify 對照 PDF 才驗得完整；離線看得出來的手改在這裡先擋

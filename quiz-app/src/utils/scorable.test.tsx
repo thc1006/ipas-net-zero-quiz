@@ -8,6 +8,7 @@ import type { PracticePoolQualityFlag } from '../types/practicePool';
 import { ADVISORY_QUALITY_FLAGS } from '../types/practicePool';
 import { validatePracticePool } from './practice-pool-schema';
 import { toQuizQuestion } from './practice-pool';
+import { acceptedKeys, formatKeys } from './answer-key';
 
 describe('isQuestionScorable', () => {
   it('有答案且無阻斷旗標 → 可計分', () => {
@@ -42,6 +43,7 @@ describe('全庫不變量：不得有「被判爭議卻仍可計分」的題目'
     item_id?: string;
     id?: string;
     answer?: string | null;
+    accepted_answers?: string[];
     quality_flags?: string[];
   }
   const ds = dataset as unknown as { gist_items: Item[]; our_unique_items: Item[] };
@@ -64,14 +66,14 @@ describe('全庫不變量：不得有「被判爭議卻仍可計分」的題目'
           (SCORE_BLOCKING_FLAGS as readonly string[]).includes(f)
         )
       )
-      .filter((it) => it.answer !== null && it.answer !== undefined)
-      .map((it) => `${who(it)}（旗標：${(it.quality_flags ?? []).join('、')}，答案仍為 ${it.answer}）`);
+      .filter((it) => acceptedKeys(it).length > 0)
+      .map((it) => `${who(it)}（旗標：${(it.quality_flags ?? []).join('、')}，答案仍為 ${formatKeys(it)}）`);
     expect(bad, '這些題目被標了爭議旗標，答案卻沒有撤下').toEqual([]);
   });
 
   it('沒有答案的題目一律不可計分', () => {
     const bad = all
-      .filter((it) => it.answer === null || it.answer === undefined)
+      .filter((it) => acceptedKeys(it).length === 0)
       .filter((it) => isQuestionScorable({ answer: it.answer, qualityFlags: it.quality_flags }))
       .map(who);
     expect(bad).toEqual([]);

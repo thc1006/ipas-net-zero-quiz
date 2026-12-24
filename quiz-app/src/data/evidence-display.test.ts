@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import manifest from '../../../docs/evidence-manifest.json';
 import { allQuestions, dataset, getQuestionById, pickEvidence } from './questions';
+import { formatKeys, isAccepted } from '../utils/answer-key';
 
 const NL = String.fromCharCode(10);
 
@@ -22,6 +23,7 @@ interface RawItem {
   item_id?: string;
   stem: string;
   answer?: string | null;
+  accepted_answers?: string[];
   metadata?: { evidence?: RawEvidence[] };
 }
 
@@ -53,10 +55,10 @@ describe('答案依據（evidence）顯示', () => {
         bad.push(`${q.id}: 顯示的引文在原始 evidence 裡找不到`);
         continue;
       }
-      if (backing.supports_option !== src.answer) {
+      if (!isAccepted(src, backing.supports_option)) {
         bad.push(
           `${q.id}: 引文標的是 supports_option=${backing.supports_option ?? '(未標)'}，` +
-            `正解卻是 ${src.answer ?? '(無)'}`
+            `正解卻是 ${formatKeys(src) || '(無)'}`
         );
       }
       if (!(backing.url ?? '').startsWith('https://')) {
@@ -74,8 +76,7 @@ describe('答案依據（evidence）顯示', () => {
         .filter((it) =>
           (it.metadata?.evidence ?? []).some(
             (e) =>
-              it.answer &&
-              e.supports_option === it.answer &&
+              isAccepted(it, e.supports_option) &&
               (e.quote ?? '').trim().length >= 8 &&
               (e.url ?? '').startsWith('https://')
           )

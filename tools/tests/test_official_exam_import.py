@@ -359,6 +359,34 @@ def test_a_changed_question_is_not_silently_overwritten(field, change):
         I.merge(_dataset(changed), [item])
 
 
+def test_an_item_whose_answer_cell_names_two_options_accepts_either():
+    extra = {'url': 'https://example.org/a', 'quote': '支持第二個給分選項的引文', 'supports_option': 'D'}
+    item = I.build_item(SRC, META, _question(1, 'B或D'), [extra])
+    assert item['accepted_answers'] == ['B', 'D'] and 'answer' not in item
+    first, official = item['metadata']['evidence']
+    assert first['supports_option'] == 'D'
+    assert official['supports_option'] == 'B' and official['note'].endswith('第 1 題：PDF 的答案欄印 B或D。')
+
+
+def test_extra_evidence_must_support_one_of_the_two_accepted_options():
+    with pytest.raises(SystemExit, match='supports_option'):
+        I.build_item(SRC, META, _question(1, 'B或D'),
+                     [{'url': 'https://example.org/a', 'quote': '引文', 'supports_option': 'C'}])
+
+
+@pytest.mark.parametrize('change', [
+    lambda it: it.__setitem__('accepted_answers', ['B', 'C']),
+    lambda it: it.pop('accepted_answers'),
+    lambda it: it.__setitem__('answer', 'B'),
+], ids=['other-options', 'removed', 'single-answer-added'])
+def test_a_changed_pair_of_accepted_answers_is_not_silently_overwritten(change):
+    item = I.build_item(SRC, META, _question(1, 'B或D'))
+    changed = copy.deepcopy(item)
+    change(changed)
+    with pytest.raises(SystemExit, match=f'{SRC}-q001.*answer'):
+        I.merge(_dataset(changed), [item])
+
+
 # ── main：從 PDF 擷取到寫檔 ───────────────────────────────────────────────────
 
 def test_main_imports_the_named_official_sources(official_source, monkeypatch, tmp_path, capsys):
@@ -654,7 +682,7 @@ def test_a_figure_registry_without_a_question_count_says_so(monkeypatch, tmp_pat
 # 解析、標籤、notes、另外補的引文是題庫自己的欄位，不在比對範圍。
 
 BUILT_FIELDS = ('item_id', 'year', 'year_confidence', 'credential', 'level', 'question_type', 'stem', 'options',
-                'answer', 'source', 'exam_subject', 'subject_confidence', 'official_exam')
+                'source', 'exam_subject', 'subject_confidence', 'official_exam')
 
 
 def _built_official_items():
@@ -677,6 +705,8 @@ def test_the_bank_holds_what_the_importer_builds():
             bad.append(f'{built["item_id"]}: 不在題庫裡')
             continue
         diff = [f for f in BUILT_FIELDS if item.get(f) != built[f]]
+        # 答案欄位二選一（任一個都給分的題目是 accepted_answers）：有哪一個、值是什麼，都要跟工具建出的一樣
+        diff += [f for f in ('answer', 'accepted_answers') if (f in item, item.get(f)) != (f in built, built.get(f))]
         meta, built_meta = item.get('metadata', {}), built['metadata']
         if meta.get('valid_as_of') != built_meta['valid_as_of']:
             diff.append('metadata.valid_as_of')

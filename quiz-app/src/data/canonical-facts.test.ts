@@ -23,6 +23,7 @@
 import { describe, it, expect } from 'vitest';
 import datasetRaw from './integrated_dataset.json';
 import poolRaw from './practice_pool.json';
+import { isAccepted } from '../utils/answer-key';
 
 interface Q {
   id?: string;
@@ -31,6 +32,7 @@ interface Q {
   stem: string;
   explanation?: string | null;
   answer?: string | null;
+  accepted_answers?: string[];
   options: { key?: string; text: string }[];
 }
 const ds = datasetRaw as unknown as { gist_items: Q[]; our_unique_items: Q[] };
@@ -50,7 +52,7 @@ const who = (q: Q) => q.id ?? q.item_id ?? `gist[${q.index}]`;
  * 一個會把「正確設計的干擾選項」判成「題庫說謊」的 gate，會逼人把題目出得更爛。
  */
 const textOf = (q: Q) => {
-  const correct = q.options.find((o) => o.key === q.answer)?.text ?? '';
+  const correct = q.options.filter((o) => isAccepted(q, o.key)).map((o) => o.text).join('。');
   return `${q.stem}。${q.explanation ?? ''}。${correct}`;
 };
 

@@ -45,7 +45,8 @@ import restore_from_source_pdf as R
 from restore_from_source_pdf import load_pdf
 
 DATASET = R.DATASET
-OWNED = ('stem', 'options', 'answer', 'exam_subject', 'official_exam')  # 匯入工具負責、不准被別處改掉的欄位
+# 匯入工具負責、不准被別處改掉的欄位。答案二擇一：answer，或任一個都給分的 accepted_answers
+OWNED = ('stem', 'options', 'answer', 'accepted_answers', 'exam_subject', 'official_exam')
 SUBJECT_LABEL = {'L11': '第一科', 'L12': '第二科'}
 GENERATED_BY = 'tools/import_official_exam.py'  # 工具建出來的引文都帶這個標記；重新匯入時只換帶標記的
 ORDINAL = '一二三四五六七八九十'  # 第十一次起寫阿拉伯數字（題卡的標籤也是這樣寫）
@@ -55,7 +56,71 @@ ORDINAL = '一二三四五六七八九十'  # 第十一次起寫阿拉伯數字�
 # law-articles.pinned.json 的釘選條文核對：法規要已釘選、網址的 flno 與 clause 是同一條、引文逐字在那一條裡
 # （匯入時與 CI 的工具測試都跑）。
 GUM = 'https://www.bipm.org/documents/20126/2071204/JCGM_100_2008_E.pdf'  # JCGM 100:2008（GUM）
+# ISO 14068-1:2023 的官方試閱本（iTeh；含前言、範圍與用語定義）。115-03 的題目指名這個版次
+ISO_14068_1 = ('https://cdn.standards.iteh.ai/samples/43279/f96cbc67a5c04d67bdda51a48e005fa3/'
+               'ISO-14068-1-2023.pdf')
+# 《巴黎協定》：UNFCCC 出版本的第 6 條第 1 至 3 項；第 4 項起引聯合國條約庫的經認證副本（寄存機關；掃描檔，
+# 內文辨識正確，條標辨識錯，所以引文不含條標）
+UNFCCC_PARIS = 'https://unfccc.int/sites/default/files/resource/parisagreement_publication.pdf'
+PARIS_6_1_TO_3 = ('Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the '
+                  'implementation of their nationally determined contributions to allow for higher ambition in '
+                  'their mitigation and adaptation actions and to promote sustainable development and environmental '
+                  'integrity. 2. Parties shall, where engaging on a voluntary basis in cooperative approaches that '
+                  'involve the use of internationally transferred mitigation outcomes towards nationally determined '
+                  'contributions, promote sustainable development and ensure environmental integrity and '
+                  'transparency, including in governance, and shall apply robust accounting to ensure, inter alia, '
+                  'the avoidance of double counting, consistent with guidance adopted by the Conference of the '
+                  'Parties serving as the meeting of the Parties to this Agreement. 3. The use of internationally '
+                  'transferred mitigation outcomes to achieve nationally determined contributions under this '
+                  'Agreement shall be voluntary and authorized by participating Parties.')
+UN_PARIS = 'https://treaties.un.org/doc/Treaties/2016/02/20160215%2006-03%20PM/Ch_XXVII-7-d.pdf'
 EXTRA_EVIDENCE: dict[tuple[str, int], list[dict]] = {
+    ('S_IPAS_115_03_L11', 5): [
+        {'url': UNFCCC_PARIS, 'quote': PARIS_6_1_TO_3, 'supports_option': 'D', 'clause': 'Article 6',
+         'note': '《巴黎協定》第 6 條第 2 項是以國際轉讓減緩成果為內容的合作方法；國家自定貢獻是這些途徑要達成的目標，不是途徑本身。'},
+        {'url': UN_PARIS,
+         'quote': ('A mechanism to contribute to the mitigation of greenhouse gas emissions and support sustainable '
+                   'development is hereby established under the authority and guidance of the Conference of the '
+                   'Parties serving as the meeting of the Parties to this Agreement for use by Parties on a voluntary '
+                   'basis.'),
+         'supports_option': 'D', 'clause': 'Article 6', 'note': '《巴黎協定》第 6 條第 4 項：減緩機制。'},
+        {'url': UN_PARIS,
+         'quote': ('Parties recognize the importance of integrated, holistic and balanced non-market approaches being '
+                   'available to Parties to assist in the implementation of their nationally determined contributions'),
+         'supports_option': 'D', 'clause': 'Article 6', 'note': '《巴黎協定》第 6 條第 8 項：非市場方法。'},
+    ],
+    ('S_IPAS_115_03_L11', 6): [
+        {'url': UNFCCC_PARIS, 'quote': PARIS_6_1_TO_3, 'supports_option': 'B', 'clause': 'Article 6',
+         'note': '《巴黎協定》第 6 條第 2 項：用國際轉讓減緩成果達成國家自定貢獻時，要以健全的核算確保避免重複計算。'},
+    ],
+    ('S_IPAS_115_03_L11', 16): [
+        {'url': UNFCCC_PARIS, 'quote': PARIS_6_1_TO_3, 'supports_option': 'B', 'clause': 'Article 6',
+         'note': '《巴黎協定》第 6 條第 2、3 項：國際轉讓減緩成果要健全核算避免重複計算，使用須出於自願並經參與的締約方授權。'},
+    ],
+    # 答案欄印「B或D」：兩個敘述都不正確。依序撐「不包含國家、地區」與「不代表不再有任何排放」
+    ('S_IPAS_115_03_L11', 13): [
+        {
+            'url': ISO_14068_1,
+            'authority': 'secondary',  # 經銷商放出的試閱本，不是發布者
+            'quote': ('It is applicable to a wide range of subjects such as organizations (including companies, local '
+                      'authorities and financial institutions) and products (goods or services, including buildings and '
+                      'events). It is not intended to be used for territories (such as regions, countries, states or '
+                      'cities), including signatories to the United Nations Framework Convention on Climate Change '
+                      '(UNFCCC) when reporting national outcomes for the purposes of that Convention.'),
+            'supports_option': 'B',
+            'note': 'ISO 14068-1:2023 範圍：適用於組織與產品等主體，不擬用於國家、地區、州、城市。',
+        },
+        {
+            'url': ISO_14068_1,
+            'authority': 'secondary',  # 經銷商放出的試閱本，不是發布者
+            'quote': ('3.1.1 carbon neutral condition in which, during a specified period of time, the carbon '
+                      'footprint (3.2.4) has been reduced as a result of greenhouse gas (GHG) emission reductions '
+                      '(3.2.3) or GHG removal enhancements (3.2.8) and, if greater than zero, is then '
+                      'counterbalanced by offsetting (3.3.1)'),
+            'supports_option': 'D',
+            'note': 'ISO 14068-1:2023 3.1.1：碳足跡經減量或移除降低，仍大於零的部分以抵換平衡。',
+        },
+    ],
     # 題幹點名的條文本身就寫著答案（引文與 law-articles.pinned.json 的釘選條文逐字相同）
     ('S_IPAS_115_01_L12', 17): [{
         'url': 'https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=O0020102&flno=4',
@@ -89,17 +154,7 @@ EXTRA_EVIDENCE: dict[tuple[str, int], list[dict]] = {
     }],
     ('S_IPAS_115_02_L11', 17): [{
         'url': 'https://unfccc.int/sites/default/files/resource/parisagreement_publication.pdf',
-        'quote': ('Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the '
-                  'implementation of their nationally determined contributions to allow for higher ambition in '
-                  'their mitigation and adaptation actions and to promote sustainable development and environmental '
-                  'integrity. 2. Parties shall, where engaging on a voluntary basis in cooperative approaches that '
-                  'involve the use of internationally transferred mitigation outcomes towards nationally determined '
-                  'contributions, promote sustainable development and ensure environmental integrity and '
-                  'transparency, including in governance, and shall apply robust accounting to ensure, inter alia, '
-                  'the avoidance of double counting, consistent with guidance adopted by the Conference of the '
-                  'Parties serving as the meeting of the Parties to this Agreement. 3. The use of internationally '
-                  'transferred mitigation outcomes to achieve nationally determined contributions under this '
-                  'Agreement shall be voluntary and authorized by participating Parties.'),
+        'quote': PARIS_6_1_TO_3,
         'supports_option': 'B',
         'clause': 'Article 6',
         'note': '《巴黎協定》第 6 條第 2 項：以國際轉讓減緩成果達成國家自定貢獻時，要以健全的核算確保避免重複計算；'
@@ -196,6 +251,15 @@ EXTRA_EVIDENCE: dict[tuple[str, int], list[dict]] = {
 # EXTRA_EVIDENCE）裡：build_item 用 tools/explanation_guard.py 核對，匯入時與 Tools CI 都跑，找不到就中止。
 # 解析指涉選項的內容，不寫選項字母（quiz-app 的 explanation-hygiene gate）；引號裡寫法條原文要逐字。
 EXTRA_EXPLANATIONS: dict[tuple[str, int], dict[str, str]] = {
+    ('S_IPAS_115_03_L11', 13): {
+        'text': '本題官方公告的參考答案有兩個，對應兩個不正確的敘述。第一，完成碳中和宣告不代表不再有任何溫室氣體排放：依 '
+                'ISO 14068-1，碳足跡先經減量與移除降低，仍大於零的部分再以抵換平衡。第二，ISO 14068-1 適用於組織與產品等主體，'
+                '不擬用於國家、地區、州或城市這類行政區域，所以主體不包含國家與地區。另外，依 3.1.1 的定義，碳中和講的是溫室'
+                '氣體的減量與移除，不限二氧化碳。',
+        'why': '答案欄印 B或D，題庫任一個都給分；官方沒有附理由，解析只寫兩則引文撐得住的內容（範圍章節與 3.1.1 定義）。另記兩'
+               '點：只寫二氧化碳的那一個敘述，官方沒有給分，但依本標準的定義它也不完整；題幹指名 2023 年版，該版已由 ISO 14068:2026'
+               '（2026-09）取代，新版前言寫明 cancels and replaces ISO 14068-1:2023，題幹照官方原文保留。',
+    },
     ('S_IPAS_115_01_L12', 6): {
         'text': '誤差是量測結果減去被測量的真值。已知的系統效應可以量化，用修正值或修正因子補償；評估不確定性時也假設量測結果已針'
                 '對所有已知的顯著系統效應修正，所以已知的系統誤差應予以修正。隨機誤差則無法補償，通常可以增加觀測次數來減小。不確'
@@ -219,9 +283,10 @@ LAW_HOST = 'law.moj.gov.tw'
 PINNED_LAWS = DATASET.parent / 'law-articles.pinned.json'
 CLAUSE = re.compile(r'第(\d+)條(?:之(\d+))?')
 EXTRA_SOURCES = {
-    'https://unfccc.int/sites/default/files/resource/parisagreement_publication.pdf':
-        '9c19b811a9e346bc532de9c64430494776dc434804d84cb48ad1ceacb66c884e',
+    UNFCCC_PARIS: '9c19b811a9e346bc532de9c64430494776dc434804d84cb48ad1ceacb66c884e',
+    UN_PARIS: 'dc39094bcb865ba17f4369e8fdd1e96887c4845e8c9d88a2c486091f38104afd',  # 2026-12-24 下載
     GUM: '41bbf068fbc0d7986c98691b2d1af6680cb3044f6a1a89b3560933ed9ef9626c',  # 2026-11-01 下載
+    ISO_14068_1: 'a5cf9c3976a08a2d76a3687c556aa121d714d9c50991ff8ae9a5efd31a0ab099',  # 2026-12-24 下載
 }
 
 
@@ -349,16 +414,18 @@ def _explanation(src_id: str, question: dict, evidence: list[dict]) -> dict | No
 
 def build_item(src_id: str, meta: dict, question: dict, extra_evidence: list[dict] | None = None) -> dict:
     """一題擷取結果 → 題庫的一題。"""
-    number, answer = question['number'], question['answer']
+    number, printed = question['number'], question['answer']
+    keys = ipas_exam_pdf.answer_keys(printed)
     for e in extra_evidence or []:
-        if e.get('supports_option') != answer:
+        if e.get('supports_option') not in keys:
             sys.exit(f'✗ {src_id} 第 {number} 題：額外依據的 supports_option 是 {e.get("supports_option")!r}，'
-                     f'官方答案是 {answer}。')
+                     f'官方答案是 {printed}。')
     official = {
         'url': meta['url'],
         'quote': _printed(question),
-        'supports_option': answer,
-        'note': f'{_label(meta)}第 {number} 題：PDF 的答案欄印 {answer}。',
+        # 任一個都給分時，這一則標第一個給分選項；答案欄印的字在 note
+        'supports_option': keys[0],
+        'note': f'{_label(meta)}第 {number} 題：PDF 的答案欄印 {printed}。',
         'generated_by': GENERATED_BY,
     }
     extras = [{**e, 'generated_by': GENERATED_BY} for e in extra_evidence or []]
@@ -373,7 +440,7 @@ def build_item(src_id: str, meta: dict, question: dict, extra_evidence: list[dic
         'question_type': 'single_choice',
         'stem': question['stem'],
         'options': [dict(o) for o in question['options']],
-        'answer': answer,
+        **({'answer': keys[0]} if len(keys) == 1 else {'accepted_answers': keys}),
         'explanation': explanation['text'] if explanation else None,
         'source': {
             'source_id': src_id,
@@ -436,7 +503,7 @@ def merge(dataset: dict, items: list[dict], *, owned: tuple[str, ...] = OWNED, g
             dataset['our_unique_items'].append(item)
             existing[item['item_id']] = item  # 同一個來源傳了兩次：第二次當成「已經在題庫裡」
             continue
-        changed = [f for f in owned if current.get(f) != item[f]]
+        changed = [f for f in owned if current.get(f) != item.get(f)]
         if changed:
             sys.exit(f'✗ {item["item_id"]} 已經在題庫裡，而且 {changed} 與這次擷取的結果不同 —— '
                      '不覆寫。來源 PDF 變了要先查清楚；題庫被改過就要先還原。')

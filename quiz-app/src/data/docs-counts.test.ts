@@ -14,6 +14,7 @@ import datasetRaw from './integrated_dataset.json';
 import poolRaw from './practice_pool.json';
 import manifestRaw from './restoration-manifest.json';
 import { classifyHost, hasPrimarySource, hostOf, isPrimarySource } from '../utils/source-authority';
+import { acceptedKeys, type AnswerKeyHolder } from '../utils/answer-key';
 
 interface Item {
   quality_flags?: string[];
@@ -894,7 +895,7 @@ describe('gate 缺口：README / DATA-PROVENANCE 的每一個數字都要有人�
       };
       const hasExp = ((it as unknown as { explanation?: string }).explanation ?? '').trim().length > 0;
       if (hasExp || md?.evidence != null) return false;
-      if ((it as unknown as { answer?: string | null }).answer == null) return false; // 撤答案 = 已處置
+      if (acceptedKeys(it as unknown as AnswerKeyHolder).length === 0) return false; // 撤答案 = 已處置
       if ((it as unknown as { _correction_note?: string })._correction_note) return false;
       if (md?.stem_corrections != null) return false;                       // 改過題幹 = 已處置
       const urls = (md?.sources ?? []).filter((u) => typeof u === 'string' && /^https?:/.test(u));

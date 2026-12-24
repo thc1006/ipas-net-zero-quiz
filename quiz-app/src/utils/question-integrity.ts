@@ -12,6 +12,7 @@
 // 所以可以當成硬性 gate 而非警告。
 
 import { BLOCKING_QUALITY_FLAGS } from '../types/practicePool';
+import { acceptedKeys } from './answer-key';
 
 /** 兩個題庫都能映射到的最小共同形狀 */
 export interface IntegrityQuestion {
@@ -20,6 +21,8 @@ export interface IntegrityQuestion {
   options: { key: string; text: string }[];
   /** null 代表刻意不給答案（必須同時標任一失效型旗標，見下方規則） */
   answer: string | null | undefined;
+  /** 任一個都給分時的給分選項（有它就沒有 answer） */
+  accepted_answers?: readonly string[];
   qualityFlags: string[];
   /** 所有可驗證的來源 URL（主題庫取 source.url + metadata.sources；練習池取 sources） */
   sourceUrls: string[];
@@ -88,18 +91,19 @@ export function checkQuestion(q: IntegrityQuestion): Violation[] {
   const blocking = q.qualityFlags.some((f) =>
     (BLOCKING_QUALITY_FLAGS as readonly string[]).includes(f)
   );
-  const hasAnswer = q.answer !== null && q.answer !== undefined && q.answer !== '';
+  const accepted = acceptedKeys(q).filter(Boolean);
+  const hasAnswer = accepted.length > 0;
   if (blocking && hasAnswer) {
     push(
       'ambiguous_must_have_no_answer',
-      `標了失效型旗標（${q.qualityFlags.join('、')}）卻仍有答案 ${q.answer}`
+      `標了失效型旗標（${q.qualityFlags.join('、')}）卻仍有答案 ${accepted.join('、')}`
     );
   }
   if (!blocking && !hasAnswer) {
     push('missing_answer', '沒有答案，且未標任何失效型旗標');
   }
-  if (hasAnswer && !keys.includes(q.answer as string)) {
-    push('answer_not_in_options', `answer=${q.answer}，選項只有 [${keys.join(',')}]`);
+  if (!accepted.every((k) => keys.includes(k))) {
+    push('answer_not_in_options', `answer=${accepted.join('、')}，選項只有 [${keys.join(',')}]`);
   }
 
   // 3) 題幹/選項不得含換行 —— 這是雙欄擷取沒清乾淨的殘留

@@ -102,7 +102,7 @@ def has_evidence(q, kind):
 
 N = {
     'total': len(ALL),
-    'with_answer': sum(1 for q in ALL if q.get('answer')),
+    'with_answer': sum(1 for q in ALL if q.get('answer') or q.get('accepted_answers')),
     'time_sensitive': sum(1 for q in ALL if 'time_sensitive' in (q.get('quality_flags') or [])),
     'corrections': sum(
         1 for q in ALL if md(q).get('prior_answer') and md(q)['prior_answer'] != q.get('answer')
