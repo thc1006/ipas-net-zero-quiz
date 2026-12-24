@@ -145,6 +145,8 @@ sha256），再跑 `uv run --locked --project tools python tools/import_official
   視窗 641px 時 `(max-width: 640px)` 已經成立。
 - **regex 一律用 `String.raw`**。普通字串與模板字串都會把 `\s` 當 identity escape 變成字面 `s`，
   規則會安靜失效（踩過兩次）。
+- 在 workflow 的 job 層寫 `defaults.run` 時，**要把 `working-directory` 一起寫**：它整組取代 workflow 層的
+  `defaults.run`，不是逐鍵合併。
 - 新增「文件裡的數字」時，**同時**加 gate 與 `tools/sync_derived_counts.py` 的同步規則。
   只有 gate 沒有規則 → 下一個人加題就撞紅燈，而工具會說沒事（實測過）。
   數字在同一個檔出現多次時，規則要用 `'all'` 模式（預設只改第一個 match）。
