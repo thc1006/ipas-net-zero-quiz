@@ -211,6 +211,41 @@ describe('同一批壞資料，schema 與手寫 validator 必須都拒收', () =
     });
   });
 
+  // 任一個都給分（accepted_answers）：有它就沒有 answer，而且只用於官方公告試題
+  type Doc = { gist_items: Record<string, unknown>[]; our_unique_items: Record<string, unknown>[] };
+  const anyOfDoc = (): { doc: Doc; item: Record<string, unknown> } => {
+    const doc = clone(dataset) as unknown as Doc;
+    const item = doc.our_unique_items.find((i) => i.official_exam)!;
+    expect(item, '題庫裡沒有任何官方公告試題 —— 這組案例在空轉').toBeDefined();
+    delete item.answer;
+    item.accepted_answers = ['B', 'D'];
+    return { doc, item };
+  };
+
+  it('主題庫：官方公告試題用 accepted_answers 取代 answer —— 兩邊都要放行', () => {
+    const { doc } = anyOfDoc();
+    expect(validateMainSchema(doc), JSON.stringify(validateMainSchema.errors)).toBe(true);
+    expect(validateMainBank(doc)).toEqual([]);
+  });
+
+  const anyOfBreakages: ReadonlyArray<readonly [string, (item: Record<string, unknown>, doc: Doc) => void]> = [
+    ['同時有 answer', (item) => { item.answer = 'B'; }],
+    ['兩個都沒有', (item) => { delete item.accepted_answers; }],
+    ['只有一個選項', (item) => { item.accepted_answers = ['B']; }],
+    ['選項重複', (item) => { item.accepted_answers = ['B', 'B']; }],
+    ['有 A–D 以外的字', (item) => { item.accepted_answers = ['B', 'E']; }],
+    ['是字串不是清單', (item) => { item.accepted_answers = 'B或D'; }],
+    ['不是官方公告試題', (item) => { delete item.official_exam; }],
+    ['gist 題也帶它', (_item, doc) => { doc.gist_items[0].accepted_answers = ['B', 'D']; }],
+  ];
+
+  it.each(anyOfBreakages)('主題庫：accepted_answers %s —— 兩邊都要擋', (what, mutate) => {
+    const { doc, item } = anyOfDoc();
+    mutate(item, doc);
+    expect(validateMainSchema(doc), `${what}：JSON Schema 放行了`).toBe(false);
+    expect(validateMainBank(doc).length, `${what}：手寫 validator 放行了`).toBeGreaterThan(0);
+  });
+
   // 參考樣題的出處（official_sample）：匯入的題目在 our_unique_items，主庫配對的那一題在 gist_items，兩處都要擋
   const sampleBreakages: ReadonlyArray<readonly [string, (o: Record<string, unknown>) => void]> = [
     ['edition 不是三位數的民國年', (o) => { o.edition = '114 年'; }],

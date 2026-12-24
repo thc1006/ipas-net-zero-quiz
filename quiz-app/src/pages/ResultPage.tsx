@@ -17,6 +17,7 @@ import { useReview } from '../hooks/useReview';
 import { useKeepHeight } from '../hooks/useKeepHeight';
 import { wrongEntry } from '../utils/review-storage';
 import './ResultPage.css';
+import { answerLabel, formatKeys, isAccepted } from '../utils/answer-key';
 
 const WEAK_MIN_ATTEMPTS = 3;
 const WEAK_MAX_RATE = 0.5;
@@ -115,7 +116,7 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
           questionId: a.questionId,
           stem: q?.stem ?? '',
           yourAnswer: a.selectedAnswer,
-          correctAnswer: a.correctAnswer,
+          correctAnswer: formatKeys(a) || null,
         };
       }),
     };
@@ -267,7 +268,7 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                     {/* role="list"：Safari 的 VoiceOver 不把 list-style: none 的 ul 念成清單 */}
                     <ul className="wrong-options" role="list" aria-label="選項">
                       {question.options.map((option) => {
-                        const isCorrectOption = option.key === answer.correctAnswer;
+                        const isCorrectOption = isAccepted(answer, option.key);
                         const isSelected = option.key === answer.selectedAnswer;
                         const status = isCorrectOption ? 'correct' : isSelected ? 'selected' : null;
                         return (
@@ -278,7 +279,7 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                             <span className="wrong-option__key">{option.key}</span>
                             <span className="wrong-option__text">{option.text}</span>
                             {status === 'correct' && (
-                              <span className="material-icons sm text-success" role="img" aria-label="正確答案">
+                              <span className="material-icons sm text-success" role="img" aria-label={answerLabel(answer)}>
                                 check_circle
                               </span>
                             )}
@@ -297,8 +298,8 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                         <strong className="text-error">{answer.selectedAnswer}</strong>
                       </span>
                       <span className="correct-answer">
-                        正確答案：
-                        <strong className="text-success">{answer.correctAnswer}</strong>
+                        {answerLabel(answer)}：
+                        <strong className="text-success">{formatKeys(answer)}</strong>
                       </span>
                     </div>
 

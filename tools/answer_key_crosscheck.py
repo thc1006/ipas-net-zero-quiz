@@ -229,6 +229,10 @@ def main():
         if not cache[u]:
             rows.append({**r, 'verdict': 'FETCH_FAIL'})
             continue
+        if q.get('accepted_answers'):
+            # 官方公告任一個都給分：這支只比單一答案，不拿來對，也不能算成沒有答案
+            rows.append({**r, 'verdict': 'ANY_OF'})
+            continue
         if not q.get('answer'):
             # 刻意標成無答案（多重正解）的題目，本來就沒有「題庫答案」可比
             rows.append({**r, 'verdict': 'ANSWER_NULL'})
@@ -339,7 +343,7 @@ def main():
     print('=' * 70)
     print(f'  母體（引文來自答案卡 PDF）: {len(rows)} 題')
     for k in ('AGREE', 'MISMATCH', 'DOCUMENTED_OVERRIDE', 'AMBIGUOUS', 'NO_KEY',
-              'NOT_SAMPLE_Q', 'ANSWER_NULL', 'NOT_FOUND', 'FETCH_FAIL'):
+              'NOT_SAMPLE_Q', 'ANSWER_NULL', 'ANY_OF', 'NOT_FOUND', 'FETCH_FAIL'):
         if c[k]:
             print(f'    {k:11} {c[k]:4}')
     print('=' * 70)

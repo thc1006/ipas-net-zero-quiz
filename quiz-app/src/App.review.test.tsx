@@ -21,6 +21,7 @@ import { __resetReviewPoolForTesting } from './utils/review-pool';
 import { buildFixturePool } from './utils/__fixtures__/practice-pool-fixture';
 import type { PracticePool } from './types/practicePool';
 import type { QuizQuestion } from './types/quiz';
+import { acceptedKeys, isAccepted } from './utils/answer-key';
 
 vi.mock('./utils/practice-pool', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./utils/practice-pool')>();
@@ -57,7 +58,7 @@ async function startDrill(value: string) {
 }
 
 function answer(q: QuizQuestion, right: boolean) {
-  const key = right ? q.answer : q.options.find((o) => o.key !== q.answer)!.key;
+  const key = right ? acceptedKeys(q)[0] : q.options.find((o) => !isAccepted(q, o.key))!.key;
   fireEvent.click(screen.getByRole('radio', { name: new RegExp(String.raw`^${key}:`) }));
 }
 

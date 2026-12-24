@@ -14,6 +14,7 @@ import {
 } from '../utils/practice-pool';
 import { loadPracticePool } from '../utils/practice-pool';
 import { buildFixturePool } from '../utils/__fixtures__/practice-pool-fixture';
+import { acceptedKeys, recordedKey } from '../utils/answer-key';
 
 // 練習池是動態 import（瀏覽器要另外下載一個 chunk），只出官方題目時用不到它
 vi.mock('../utils/practice-pool', async (importOriginal) => {
@@ -337,8 +338,8 @@ describe('useQuiz.resumeQuiz：題目來源', () => {
     const ids = (questions: readonly { id: string }[]) => questions.map((q) => q.id);
     const answer = (q: QuizQuestion) => ({
       questionId: q.id,
-      selectedAnswer: q.answer,
-      correctAnswer: q.answer,
+      selectedAnswer: acceptedKeys(q)[0],
+      ...recordedKey(q),
       isCorrect: true,
       timeSpent: 1,
       timestamp: 1,

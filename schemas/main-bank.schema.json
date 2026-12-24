@@ -86,6 +86,7 @@
       "allOf": [{ "$ref": "#/$defs/commonQuestionFields" }],
       "type": "object",
       "required": ["index", "stem", "options", "answer", "exam_subject"],
+      "not": { "required": ["accepted_answers"] },
       "properties": {
         "index": { "type": "integer", "description": "gist 題的識別方式。沒有 item_id —— 這是它與還原題的結構差異。" },
         "number": { "type": "integer" },
@@ -96,9 +97,21 @@
     "uniqueItem": {
       "allOf": [{ "$ref": "#/$defs/commonQuestionFields" }],
       "type": "object",
-      "required": ["item_id", "stem", "options", "answer", "exam_subject"],
+      "required": ["item_id", "stem", "options", "exam_subject"],
+      "oneOf": [
+        { "required": ["answer"], "not": { "required": ["accepted_answers"] } },
+        { "required": ["accepted_answers", "official_exam"], "not": { "required": ["answer"] } }
+      ],
       "properties": {
         "item_id": { "type": "string", "minLength": 1 },
+        "accepted_answers": {
+          "type": "array",
+          "items": { "enum": ["A", "B", "C", "D"] },
+          "minItems": 2,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "description": "官方公告任一個都給分時（iPAS 的答案欄印「B或D」）的給分選項；有這一欄就沒有 answer，只用於官方公告試題。與 quiz-app/src/utils/main-bank-schema.ts 的 validateUnique 同一條規則。"
+        },
         "year": { "type": ["integer", "null"] },
         "topic_tags": { "type": "array", "items": { "type": "string" } },
         "source": {

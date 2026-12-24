@@ -10,6 +10,7 @@ import {
   officialSampleReference,
   sampleEditionLabel,
 } from './official-exam';
+import { acceptedKeys } from './answer-key';
 
 const exam = { session: '115-01', exam_date: '2026-05-16', subject: 'L11', question_number: 5 };
 
@@ -56,7 +57,7 @@ describe('畫面的稱呼與匯入工具寫進資料的 note 一致', () => {
           (e) => e.generated_by === 'tools/import_official_exam.py' && e.url === it.source?.url
         )?.note;
         return (
-          note !== `${officialExamReference(it.official_exam!)}：PDF 的答案欄印 ${it.answer}。`
+          note !== `${officialExamReference(it.official_exam!)}：PDF 的答案欄印 ${acceptedKeys(it).join('或')}。`
         );
       })
       .map((it) => it.item_id);
@@ -91,7 +92,7 @@ describe('畫面的稱呼與參考樣題匯入工具寫進資料的 note 一致'
     expect(samples.length, '題庫裡沒有參考樣題：這條測試在空轉').toBeGreaterThan(0);
     const bad = samples.filter((it) => {
       const note = (it.metadata?.evidence ?? []).find((e) => e.generated_by === 'tools/import_official_sample.py')?.note;
-      return note !== `${officialSampleReference(it.official_sample!)}：PDF 印「解答：(${it.answer})」。`;
+      return note !== `${officialSampleReference(it.official_sample!)}：PDF 印「解答：(${acceptedKeys(it)[0]})」。`;
     });
     expect(bad).toEqual([]);
   });

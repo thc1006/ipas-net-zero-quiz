@@ -22,9 +22,11 @@ import dataset from './integrated_dataset.json';
 import pool from './practice_pool.json';
 import { longestOptionScore, blatantLengthTells } from '../utils/answer-leakage';
 import { DATA_QUALITY_FLAGS } from '../types/practicePool';
+import { acceptedKeys } from '../utils/answer-key';
 
 interface Item {
   answer?: string | null;
+  accepted_answers?: string[];
   exam_subject?: string;
   explanation?: string | null;
   quality_flags?: string[];
@@ -53,7 +55,7 @@ describe('語料輪廓（換題庫時用 -u 重新產生）', () => {
         總題數: MAIN.length,
         gist: DS.gist_items.length,
         還原題: DS.our_unique_items.length,
-        有答案: MAIN.filter((i) => i.answer).length,
+        有答案: MAIN.filter((i) => acceptedKeys(i).length > 0).length,
         有解析: MAIN.filter((i) => i.explanation).length,
         有引文: MAIN.filter((i) => evidenceOf(i).some((e) => (e.quote ?? '').length > 0)).length,
         依考科: countBy(MAIN, (i) => i.exam_subject ?? '(未分類)'),

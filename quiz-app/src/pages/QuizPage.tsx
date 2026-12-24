@@ -4,10 +4,13 @@ import { QuestionCard } from '../components/QuestionCard';
 import { silence } from '../components/ReviewNotice/announce';
 import type { useQuiz } from '../hooks/useQuiz';
 import './QuizPage.css';
+import { acceptedKeys, answerLabel, formatKeys, isAccepted, isAnyOf } from '../utils/answer-key';
+import type { QuizQuestion } from '../types/quiz';
 
-function answerOutcome(answer: string | null, selected: string | null): string {
-  if (answer === null) return '此題目無標準答案';
-  return selected === answer ? '答對了' : `答錯了，正確答案是 ${answer}`;
+function answerOutcome(question: QuizQuestion, selected: string | null): string {
+  if (acceptedKeys(question).length === 0) return '此題目無標準答案';
+  if (!isAccepted(question, selected)) return `答錯了，${answerLabel(question)}是 ${formatKeys(question)}`;
+  return isAnyOf(question) ? `答對了，本題 ${formatKeys(question)} 均給分` : '答對了';
 }
 
 interface QuizPageProps {
@@ -247,7 +250,7 @@ export function QuizPage({ quiz, onFinish, onAbort }: QuizPageProps) {
         <div className="nav-center">
           {config?.showAnswerImmediately && (
             <p role="status" className={answeredBy === 'keyboard' ? 'answer-outcome' : 'sr-only'}>
-              {answeredBy && answerOutcome(currentQuestion.answer, selectedAnswer)}
+              {answeredBy && answerOutcome(currentQuestion, selectedAnswer)}
             </p>
           )}
         </div>

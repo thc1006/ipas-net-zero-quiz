@@ -20,8 +20,11 @@
 // 這裡是**唯一一份實作**。README 上的數字由 gate 直接對著資料算出來比對，
 //    不另外存一個 meta 數字 —— **兩份實作一定會漂。**
 
+import { acceptedKeys, formatKeys } from './answer-key';
+
 export interface LeakItem {
   answer?: string | null;
+  accepted_answers?: readonly string[];
   options: { key: string; text: string }[];
 }
 
@@ -37,13 +40,14 @@ export function longestOptionScore(items: readonly LeakItem[]): { hit: number; n
   let hit = 0;
   let n = 0;
   for (const it of items) {
-    if (!it.answer || (it.options?.length ?? 0) < 4) continue;
+    const keys = acceptedKeys(it).filter(Boolean);
+    if (keys.length === 0 || (it.options?.length ?? 0) < 4) continue;
     n += 1;
     let best = it.options[0];
     for (const o of it.options) {
       if (len(o.text) > len(best.text)) best = o;
     }
-    if (best.key === it.answer) hit += 1;
+    if (keys.includes(best.key)) hit += 1;
   }
   return { hit, n };
 }
@@ -55,13 +59,14 @@ export function longestOptionScore(items: readonly LeakItem[]): { hit: number; n
 export function blatantLengthTells(items: readonly LeakItem[], ratio = 2.2, minLen = 25): string[] {
   const out: string[] = [];
   for (const it of items) {
-    if (!it.answer || (it.options?.length ?? 0) < 4) continue;
-    const ans = it.options.find((o) => o.key === it.answer);
-    if (!ans) continue;
-    const a = len(ans.text);
+    const keys = acceptedKeys(it).filter(Boolean);
+    if (keys.length === 0 || (it.options?.length ?? 0) < 4) continue;
+    const right = it.options.filter((o) => keys.includes(o.key));
+    if (right.length === 0) continue;
+    const a = Math.max(...right.map((o) => len(o.text)));
     if (a < minLen) continue;
-    const longestOther = Math.max(...it.options.filter((o) => o.key !== it.answer).map((o) => len(o.text)));
-    if (a >= ratio * longestOther) out.push(it.answer);
+    const longestOther = Math.max(...it.options.filter((o) => !keys.includes(o.key)).map((o) => len(o.text)));
+    if (a >= ratio * longestOther) out.push(formatKeys(it));
   }
   return out;
 }
