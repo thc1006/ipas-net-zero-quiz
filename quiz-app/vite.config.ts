@@ -1,7 +1,9 @@
 import { defineConfig, type Plugin, type UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { parse } from 'acorn'
+import { execFileSync } from 'child_process'
 import { resolve } from 'path'
+import { pathToFileURL } from 'url'
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'fs'
 
 /**
@@ -51,8 +53,9 @@ const BANK_SHARD_BYTES = 1_000_000
 /**
  * Googlebot 抓每個檔案只取前 2 MB（未壓縮），渲染時抓的 JS 也一樣
  * （https://developers.google.com/search/docs/crawling-indexing/googlebot；回應標頭也算在內，見
- * https://developers.google.com/search/blog/2026/03/crawler-blog-post）。超過的部分丟掉之後是語法錯誤，
- * React 不會掛載，Google 看到的是空白頁（2026-12 實測：主程式 2.9 MB，截到 2,000,000 bytes 時 #root 一個字都沒有）。
+ * https://developers.google.com/search/blog/2026/03/crawler-blog-post）。超過的部分丟掉之後的 JS 是語法錯誤，
+ * React 不會掛載。2026-12 以 Playwright 模擬：主程式 2.9 MB，截到 2,000,000 bytes 時 #root 一個字都沒有。
+ * Google 索引時是否真的如此，沒有用 Search Console 確認過。
  * 兩頁都沒寫「2 MB」是多少 bytes，取較小的 2,000,000，再留一點餘裕給標頭。
  */
 export const CRAWLER_FILE_LIMIT = 1_900_000
@@ -114,9 +117,13 @@ export function mainBankShards(shardBytes = BANK_SHARD_BYTES): Plugin {
   }
 }
 
+/** 不量的副檔名：sourcemap 爬蟲不抓；圖片、字型、影音截掉不影響頁面文字；PDF 的上限是 64 MB */
+const NOT_SIZE_CHECKED = /\.(map|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm|pdf)$/i
+
 /**
- * 出貨的 JS、CSS、HTML 每一個都要在 CRAWLER_FILE_LIMIT 以下（原因見那裡）。看的是寫到磁碟上的大小；
- * public/ 原樣複製、不在 bundle 裡，也一起看。.map 爬蟲不抓。
+ * 出貨的每一個檔案都要在 CRAWLER_FILE_LIMIT 以下（原因見那裡；不量的只有 NOT_SIZE_CHECKED）。渲染時抓的
+ * JSON、.mjs 一樣受限，所以不是只量 JS、CSS、HTML。看的是寫到磁碟上的大小；public/ 原樣複製、不在 bundle 裡，
+ * 也一起看。
  */
 export function crawlerFileSize(publicDir = resolve(import.meta.dirname, 'public')): Plugin {
   return {
@@ -128,16 +135,19 @@ export function crawlerFileSize(publicDir = resolve(import.meta.dirname, 'public
       const copied = readdirSync(publicDir, { recursive: true, withFileTypes: true })
         .map((entry) => resolve(entry.parentPath, entry.name))
         .filter((path) => statSync(path).isFile())
+      const measured = new Set<string>()
       for (const path of [...written, ...copied]) {
-        if (!/\.(js|css|html)$/.test(path)) continue
+        if (NOT_SIZE_CHECKED.test(path)) continue
+        measured.add(path)
         const { size } = statSync(path)
         if (size > CRAWLER_FILE_LIMIT) {
-          this.error(`${path} 有 ${size} bytes，超過 ${CRAWLER_FILE_LIMIT}：Googlebot 只抓前 2 MB，截斷後頁面是空的`)
+          this.error(`${path} 有 ${size} bytes，超過 ${CRAWLER_FILE_LIMIT}：Googlebot 只抓前 2 MB，其餘丟掉`)
         }
       }
-      // 不能空轉：bundle 裡沒有入口 chunk，代表沒有看到該看的東西
-      if (!Object.values(bundle).some((file) => file.type === 'chunk' && file.isEntry)) {
-        this.error('crawler-file-size 沒有看到入口 chunk')
+      // 不能空轉：入口 chunk 沒有量到，代表沒有看到該看的東西
+      const entries = Object.values(bundle).filter((file) => file.type === 'chunk' && file.isEntry)
+      if (!entries.some((file) => measured.has(resolve(dir, file.fileName)))) {
+        this.error('crawler-file-size 沒有量到入口 chunk')
       }
     },
   }
@@ -226,8 +236,10 @@ function syntaxFloor(): Plugin {
  *
  * json.namedExports 開著時，Rolldown 把 JSON 寫成物件字面值，冷載入時解析得比 JSON.parse 一個字串慢
  * （見 shared 的 json 設定）。這個設定被拿掉、或日後 Vite 改了輸出方式，不會有任何東西報錯，所以在檔案寫出
- * 之後檢查：每一份題庫 JSON 的模組，Rolldown 算繪出來的程式碼裡要有一個 JSON.parse，字串解開之後與那份檔案
- * 逐欄相同。看的是題庫模組自己：別的模組另外 JSON.parse 一份同樣的字串（例如 ?raw），不算數。
+ * 之後檢查：Rolldown 算繪出來的程式碼裡，練習池模組要有一個 JSON.parse、字串解開之後與檔案逐欄相同；主題庫的
+ * 各個 virtual 模組各有一個，照編號接起來與檔案相同。看的是題庫模組自己：別的模組另外 JSON.parse 一份同樣的
+ * 字串（例如 ?raw），不算數。主題庫的組裝程式是手寫的，只看字串驗不到它，所以另外 import 寫出來的那個 chunk，
+ * 拿它匯出的值跟原檔比（見 shippedExport）。
  * src 裡引用 package.json 也一樣安靜（?raw、?url、new URL、CSS 的 url()、動態 import 都算），所以照模組的
  * 路徑認：任何 chunk 或 asset 來自 package.json 就讓 build 失敗。比 inline 上限小的檔案會變成 base64 寫進
  * JS 或 CSS，路徑與字串都看不到，所以 build 的 assetsInlineLimit 讓 package.json 不 inline。
@@ -305,11 +317,36 @@ export function bundleContents(publicDir = resolve(import.meta.dirname, 'public'
         }
         return bank
       }
-      if (!head || !same(assembled, wantOf(MAIN_BANK))) {
-        this.error(`src/data/integrated_dataset.json 沒有整份出貨：'${BANK_MODULE}' 的各片接起來與檔案不同`)
+      const want = wantOf(MAIN_BANK)
+      if (!head || !same(assembled, want)) {
+        this.error(`src/data/integrated_dataset.json 沒有整份以 JSON.parse 出貨：'${BANK_MODULE}' 的各片接起來與檔案不同`)
+      }
+
+      // 放在最後：要另開一個行程。上面比的是各片的字串，看不到組裝、壓縮與分檔之後 app 實際拿到什麼
+      const [own, ...others] = chunks.filter((c) => c.moduleIds.includes(`\0${BANK_MODULE}`))
+      let shipped = ''
+      try {
+        if (own && others.length === 0) shipped = shippedExport(resolve(dir, own.fileName))
+      } catch (e) {
+        this.error(`出貨的主題庫 chunk ${own.fileName} 無法單獨 import（它要自成一個檔，見 codeSplitting）：${(e as Error).message}`)
+      }
+      if (shipped !== want) {
+        this.error(`出貨的主題庫與 src/data/integrated_dataset.json 不同：${own?.fileName ?? '找不到 chunk'}`)
       }
     },
   }
+}
+
+/** 在另一個 Node 行程 import 一個寫出來的 chunk，回傳它唯一的匯出值的 JSON（匯出不只一個時回傳空字串） */
+function shippedExport(file: string): string {
+  const script =
+    'const values = Object.values(await import(process.argv[1]));' +
+    'if (values.length === 1) process.stdout.write(JSON.stringify(values[0]))'
+  return execFileSync(process.execPath, ['--input-type=module', '-e', script, pathToFileURL(file).href], {
+    encoding: 'utf-8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
 }
 
 /** 不是 base64 的一個字元。逐字元切開再看長度：[A-Za-z0-9+/]{20,} 靠回溯，單一字串超過約 5 MiB 時 RangeError */
@@ -375,6 +412,9 @@ export default defineConfig({
     // 這一組是 Vite 6 的預設（'modules'）。Vite 8 的預設改成 Safari 16.4／Chrome 111，
     // 不寫出來就會在升級時悄悄放棄這些瀏覽器：產物會帶 ES2022 語法（||=、class fields）。
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    // 不注入 modulepreload 的 polyfill：不支援的瀏覽器（Firefox 115 以前、iOS 17 以前）上，它等靜態 import 都載完才
+    // fetch 一次每個 preload 連結，題庫的每一片就下載兩次（實測 gzip 後 497 KB 變 951 KB），什麼也沒有加快
+    modulePreload: { polyfill: false },
     // 提高 warning threshold。練習池是 dynamic import；主題庫由 mainBankShards 切成好幾片。
     // 出貨檔案的硬上限在 crawlerFileSize。
     chunkSizeWarningLimit: 700,
@@ -387,9 +427,13 @@ export default defineConfig({
               name: 'react-vendor',
               test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
             },
-            // 主題庫的每一片各自成一個檔
+            // 主題庫：組裝用的入口模組自成一個檔（bundleContents 要單獨 import 它），每一片也各自成一個檔。
+            // 片的 priority 要比較高，否則入口那一組會把它 import 的各片一起收進去
+            { name: 'main-bank', test: /virtual:main-bank$/ },
             {
+              priority: 1,
               name: (id: string) => `main-bank-${id.split('/').pop()}`,
+              debugName: 'main-bank',
               test: /virtual:main-bank\//,
             },
           ],

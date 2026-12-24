@@ -18,7 +18,7 @@ const { splitBank, crawlerFileSize, CRAWLER_FILE_LIMIT, default: config } = (awa
   ) => { head: Record<string, unknown>; shards: Record<string, unknown[]>[] };
   crawlerFileSize: (publicDir?: string) => unknown;
   CRAWLER_FILE_LIMIT: number;
-  default: { plugins: unknown[] };
+  default: { plugins: unknown[]; build: { modulePreload?: unknown } };
 };
 
 const source = JSON.parse(readFileSync(resolve(__dirname, 'data/integrated_dataset.json'), 'utf-8')) as Record<
@@ -44,13 +44,16 @@ describe('splitBank', () => {
   const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
   it('切得很細也能原樣接回來，每一片不超過預算（單一題超過預算時自成一片）', () => {
-    const budget = 20_000;
+    const budget = Math.ceil(bytes(source) / 20); // 跟著題庫大小走：換一份小題庫也切得出很多片
     const { head, shards } = splitBank(source, budget);
     expect(JSON.stringify(reassemble(head, shards))).toBe(JSON.stringify(source));
-    expect(shards.length).toBeGreaterThan(10);
-    for (const shard of shards) {
-      const items = Object.values(shard).flat();
-      if (items.length > 1) expect(items.reduce<number>((sum, item) => sum + bytes(item) + 1, 0)).toBeLessThanOrEqual(budget);
+    expect(shards.length).toBeGreaterThan(1);
+    const itemsOf = shards.map((shard) => Object.values(shard).flat());
+    const sizeOf = (items: unknown[]) => items.reduce<number>((sum, item) => sum + bytes(item) + 1, 0);
+    for (const [i, items] of itemsOf.entries()) {
+      if (items.length > 1) expect(sizeOf(items)).toBeLessThanOrEqual(budget);
+      // 也要裝滿：放得下下一片的第一題就不該換片（每題一片的話，這裡會紅）
+      if (i < itemsOf.length - 1) expect(sizeOf([...items, itemsOf[i + 1][0]])).toBeGreaterThan(budget);
     }
   });
 
@@ -90,17 +93,24 @@ describe('crawler-file-size', () => {
     );
   }
 
-  it('正式 build 掛著切片與兩道出貨檢查', () => {
-    const names = config.plugins.flat().map((plugin) => (plugin as { name: string }).name);
-    expect(names).toEqual(expect.arrayContaining(['main-bank-shards', 'bundle-contents', 'crawler-file-size']));
+  it('正式 build 掛著切片與兩道出貨檢查，檢查在 build 時執行', () => {
+    const plugins = config.plugins.flat() as { name: string; apply?: unknown }[];
+    expect(plugins.map((plugin) => plugin.name)).toContain('main-bank-shards');
+    for (const name of ['bundle-contents', 'crawler-file-size']) {
+      expect(plugins.find((plugin) => plugin.name === name)?.apply, name).toBe('build');
+    }
   });
 
-  it('上限低於 Googlebot 的 2 MB（取十進位）', () => {
-    expect(CRAWLER_FILE_LIMIT).toBeLessThan(2_000_000);
+  it('不注入 modulepreload polyfill：舊瀏覽器上它讓每一片下載兩次', () => {
+    expect(config.build.modulePreload).toEqual({ polyfill: false });
   });
 
-  it('剛好在上限放行，多一個 byte 擋下：JS、CSS、HTML', () => {
-    for (const name of ['a.js', 'a.css', 'a.html']) {
+  it('上限是 1,900,000：Googlebot 的 2 MB 取十進位，再留給回應標頭。調高就是放寬這道檢查', () => {
+    expect(CRAWLER_FILE_LIMIT).toBe(1_900_000);
+  });
+
+  it('剛好在上限放行，多一個 byte 擋下：JS、CSS、HTML、JSON、mjs', () => {
+    for (const name of ['a.js', 'a.css', 'a.html', 'a.json', 'a.mjs']) {
       run({ [name]: CRAWLER_FILE_LIMIT });
       expect(() => run({ [name]: CRAWLER_FILE_LIMIT + 1 }), name).toThrow(/Googlebot/);
     }
@@ -110,11 +120,11 @@ describe('crawler-file-size', () => {
     expect(() => run({}, { 'big.js': CRAWLER_FILE_LIMIT + 1 })).toThrow(/big\.js/);
   });
 
-  it('.map 爬蟲不抓，不看', () => {
-    run({ 'a.js.map': CRAWLER_FILE_LIMIT + 1 });
+  it('sourcemap、圖片、字型、PDF 不量', () => {
+    for (const name of ['a.js.map', 'a.png', 'a.woff2', 'a.pdf']) run({ [name]: CRAWLER_FILE_LIMIT + 1 });
   });
 
   it('沒有入口 chunk 就擋下（不空轉）', () => {
-    expect(() => run({}, {}, false)).toThrow(/入口 chunk/);
+    expect(() => run({}, {}, false)).toThrow(/沒有量到入口 chunk/);
   });
 });

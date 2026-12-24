@@ -51,6 +51,9 @@ function modulesWith(shards: unknown[], extra: Record<string, { code: string }> 
 }
 
 const bankModules = modulesWith(shardsOf(3));
+// 組裝好寫到磁碟上的那個 chunk：檢查會另開行程 import 它
+const chunkOf = (value: unknown) => `export default JSON.parse(${JSON.stringify(JSON.stringify(value))})`;
+const bankChunk = chunkOf(bank);
 
 interface Output {
   body?: string | Buffer;
@@ -68,7 +71,8 @@ function run(
   files: Record<string, Output>,
   publicFiles: Record<string, string> = {},
   modules: Record<string, { code: string }> = bankModules,
-  publicLinks: Record<string, string> = {}
+  publicLinks: Record<string, string> = {},
+  shipped: string | null = bankChunk
 ): void {
   const publicDir = mkdtempSync(join(dir, 'public-'));
   for (const [name, body] of Object.entries(publicFiles)) write(publicDir, name, body);
@@ -77,6 +81,10 @@ function run(
     'entry.js': { type: 'chunk', fileName: 'entry.js', moduleIds: [], modules },
   };
   write(dir, 'entry.js', '');
+  if (shipped !== null) {
+    write(dir, 'main-bank.js', shipped);
+    bundle['main-bank.js'] = { type: 'chunk', fileName: 'main-bank.js', moduleIds: [headId], modules: {} };
+  }
   for (const [fileName, { body = '', type = 'asset', moduleIds = [], originalFileNames }] of Object.entries(files)) {
     write(dir, fileName, body);
     bundle[fileName] =
@@ -156,18 +164,38 @@ describe('bundle-contents', () => {
     run({}, {}, modulesWith(shardsOf(12)));
   });
 
-  it('主題庫沒有整份出貨就擋下：少一片、內容不同、沒有 head、片不是 JSON.parse', () => {
-    const message = /integrated_dataset\.json 沒有整份出貨/;
-    const shards = shardsOf(3);
-    expect(() => run({}, {}, modulesWith(shards.slice(0, 2)))).toThrow(message);
-    expect(() => run({}, {}, modulesWith([shards[1], shards[0], shards[2]]))).toThrow(message);
-    const altered = structuredClone(shards);
-    (altered[2].our_unique_items[0] as { question: string }).question += '。';
-    expect(() => run({}, {}, modulesWith(altered))).toThrow(message);
-    const noHead = Object.fromEntries(Object.entries(bankModules).filter(([id]) => id !== headId));
-    expect(() => run({}, {}, noHead)).toThrow(message);
-    const literal = { ...bankModules, [shardId(0)]: { code: `export default ${JSON.stringify(shards[0])}` } };
-    expect(() => run({}, {}, literal)).toThrow(message);
+  // 一案一個測試：每次檢查都讀整份題庫、另開行程，好幾次塞在同一個測試裡，全套平行跑時會超過 5 秒
+  const three = shardsOf(3);
+  const altered = structuredClone(three);
+  ((altered[2].our_unique_items[0] ?? altered[2].gist_items[0]) as { question: string }).question += '。';
+  const reversed = (value: object) => Object.fromEntries(Object.entries(value).reverse());
+  const withHead = (value: unknown) => ({ ...bankModules, [headId]: moduleOf(value) });
+
+  it.each([
+    ['少一片', modulesWith(three.slice(0, 2))],
+    ['片的順序不同', modulesWith([three[1], three[0], three[2]])],
+    ['一題的內容不同', modulesWith(altered)],
+    ['meta 不同', withHead({ ...head, meta: {} })],
+    ['欄位順序不同', withHead(reversed(head))],
+    ['沒有 head', Object.fromEntries(Object.entries(bankModules).filter(([id]) => id !== headId))],
+    ['片不是 JSON.parse', { ...bankModules, [shardId(0)]: { code: `export default ${JSON.stringify(three[0])}` } }],
+  ])('主題庫沒有整份以 JSON.parse 出貨就擋下：%s', (_, modules) => {
+    expect(() => run({}, {}, modules)).toThrow(/integrated_dataset\.json 沒有整份以 JSON\.parse 出貨/);
+  });
+
+  const shorter = { ...bank, our_unique_items: bank.our_unique_items.slice(1), gist_items: bank.gist_items.slice(1) };
+  it.each([
+    ['少題', chunkOf(shorter)],
+    ['欄位順序不同', chunkOf(reversed(bank))],
+    ['meta 不同', chunkOf({ ...bank, meta: {} })],
+    ['匯出不只一個', `${bankChunk};export const extra = 1`],
+    ['找不到 chunk', null],
+  ])('寫出來的主題庫 chunk 匯出的值與檔案不同就擋下：%s', (_, shipped) => {
+    expect(() => run({}, {}, bankModules, {}, shipped)).toThrow(/出貨的主題庫與 src\/data\/integrated_dataset\.json 不同/);
+  });
+
+  it('寫出來的主題庫 chunk 不能單獨 import 就擋下', () => {
+    expect(() => run({}, {}, bankModules, {}, 'document.title; export default 1')).toThrow(/無法單獨 import/);
   });
 
   it('主題庫的原始 JSON 模組被打包進去就擋下', () => {
