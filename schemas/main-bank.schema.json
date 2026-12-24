@@ -37,7 +37,11 @@
       "description": "撐住正解的逐字原文。與練習池同構，但存放位置不同（主題庫在 metadata.evidence，練習池在 provenance.evidence）—— 這個不對稱已經害過兩道 gate 只守一半。",
       "properties": {
         "url": { "type": "string", "pattern": "^https?://" },
-        "quote": { "type": "string" },
+        "quote": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "只摘支持正解的那幾句。整段整頁抓進來的文字會原樣顯示在答案下面，逐字比對擋不住（每個字都在頁面上）。"
+        },
         "supports_option": { "type": "string" },
         "clause": { "type": "string" },
         "note": { "type": "string" },

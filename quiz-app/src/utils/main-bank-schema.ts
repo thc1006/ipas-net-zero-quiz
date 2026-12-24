@@ -7,6 +7,7 @@ import type {
   UniqueQuestion,
   ExamSubject,
 } from '../types/quiz';
+import { MAX_QUOTE_LENGTH, oversizedQuotes } from './practice-pool-schema';
 
 /**
  * 考科代碼。**匯出**是刻意的：schemas/main-bank.schema.json 的 $defs/examSubject 必須與它
@@ -18,6 +19,13 @@ export const EXAM_SUBJECTS: ReadonlyArray<ExamSubject> = ['考科1', '考科2'];
 export interface MainBankValidationError {
   path: string;
   message: string;
+}
+
+function checkQuotes(item: Record<string, unknown>, path: string, errs: MainBankValidationError[]): void {
+  const evidence = isObj(item.metadata) ? item.metadata.evidence : undefined;
+  for (const i of oversizedQuotes(evidence)) {
+    errs.push({ path: `${path}.metadata.evidence[${i}].quote`, message: `longer than ${MAX_QUOTE_LENGTH} characters` });
+  }
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -45,6 +53,7 @@ function validateGist(g: unknown, idx: number, errs: MainBankValidationError[]):
     errs.push({ path: `${path}.exam_subject`, message: `must be one of ${EXAM_SUBJECTS.join('|')}` });
   }
   if (g.official_sample !== undefined) validateOfficialSample(g.official_sample, `${path}.official_sample`, errs);
+  checkQuotes(g, path, errs);
 }
 
 // 官方公告試題的出處。與 schemas/main-bank.schema.json#/$defs/officialExam 同一條規則：
@@ -112,6 +121,7 @@ function validateUnique(u: unknown, idx: number, errs: MainBankValidationError[]
   }
   if (u.official_exam !== undefined) validateOfficialExam(u.official_exam, `${path}.official_exam`, errs);
   if (u.official_sample !== undefined) validateOfficialSample(u.official_sample, `${path}.official_sample`, errs);
+  checkQuotes(u, path, errs);
 }
 
 export function validateMainBank(ds: unknown): MainBankValidationError[] {
