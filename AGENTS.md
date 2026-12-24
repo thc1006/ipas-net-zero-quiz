@@ -78,7 +78,7 @@ tools/ 頂層新增、移除或改名工具時，同時改 `tools/tests/test_off
 2. 引文放對位置：**主題庫在 `metadata.evidence`，練習池在 `provenance.evidence`。**
    寫任何掃描引文的程式都要同時讀兩處 —— 這個不對稱已讓兩道 gate 只守了一半。
 3. 引文要帶 `supports_option`，且必須等於該題 `answer`，否則 UI 不顯示（fail-closed）。
-   引文只摘支持答案的那幾句，**絕不**貼整段整頁：逐字比對擋不住抓太多；長度上限在兩份 schema 的 `maxLength`，紅了就裁引文，**絕不**調高上限放行。
+   引文只摘支持答案的那幾句，**絕不**貼整段整頁：逐字比對擋不住抓太多；長度上限在兩份 schema 的 `maxLength` 與 `practice-pool-schema.ts` 的 `MAX_QUOTE_LENGTH`，紅了就裁引文，**絕不**調高上限放行。
 4. 解析裡每個條號／標準編號／百分比／年份／數量，都必須能在題幹、選項或引文裡找到。
    驗法：`python -c "import sys;sys.path.insert(0,'tools');from explanation_guard import check;..."`
 5. 解析裡用「」括起來又提到法規的句子會被逐字比對釘選條文。是意譯就**不要加引號**。

@@ -73,10 +73,11 @@ describe('引文不能整段整頁抓進來', () => {
     const doc = clone(source) as unknown as Record<string, Item[]>;
     const evidence = doc[list].flatMap((item) => item[holder]?.evidence ?? [])[0];
     expect(evidence, '找不到任何引文 —— 這組案例在空轉').toBeDefined();
-    evidence.quote = '字'.repeat(1200);
+    // 用補充平面的字（UTF-16 占兩個單位）：JSON Schema 數的是碼位，validator 改成數 .length 會在這裡紅
+    evidence.quote = '\u{20000}'.repeat(1200);
     expect(validate(doc), 'JSON Schema 擋掉了上限以內的引文').toBe(true);
     expect(handWritten(doc), '手寫 validator 擋掉了上限以內的引文').toEqual([]);
-    evidence.quote = '字'.repeat(1201);
+    evidence.quote = '\u{20000}'.repeat(1201);
     expect(validate(doc), 'JSON Schema 放行了').toBe(false);
     expect(validate.errors?.map((e) => e.keyword)).toEqual(['maxLength']);
     expect(handWritten(doc).map((e) => e.path), '手寫 validator 放行了').toEqual([
