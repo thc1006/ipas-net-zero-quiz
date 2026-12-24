@@ -409,7 +409,7 @@
   opacity: 0.6;
 }
 
-/* 題庫解析（人工／來源約束）—— 排在 AI 延伸說明之前 */
+/* 題庫解析（人工／來源約束）—— 排在答案依據之前 */
 .curated-explanation {
   margin-top: var(--spacing-md);
   padding: var(--spacing-md);

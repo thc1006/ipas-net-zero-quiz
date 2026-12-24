@@ -96,20 +96,12 @@ describe('題庫資料模組', () => {
       expect(sample).toHaveProperty('hasAnswer');
     });
 
-    it('每題應有四個選項', () => {
-      const sampleSize = Math.min(50, allQuestions.length);
-      for (let i = 0; i < sampleSize; i++) {
-        expect(allQuestions[i].options.length).toBe(4);
-      }
-    });
-
-    it('選項 key 應為 A/B/C/D', () => {
-      const sample = allQuestions[0];
-      const keys = sample.options.map((o) => o.key);
-      expect(keys).toContain('A');
-      expect(keys).toContain('B');
-      expect(keys).toContain('C');
-      expect(keys).toContain('D');
+    // 逐題檢查整個主題庫：只看前幾題或抽樣的話，後面的題目掉了一個選項不會有人知道
+    it('每一題都是四個選項 A、B、C、D', () => {
+      const wrong = allQuestions
+        .filter((q) => q.options.map((o) => o.key).join('') !== 'ABCD')
+        .map((q) => q.id);
+      expect(wrong).toEqual([]);
     });
   });
 

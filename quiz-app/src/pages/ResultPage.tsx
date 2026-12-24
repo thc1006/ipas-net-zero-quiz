@@ -3,6 +3,7 @@ import { useMemo, useCallback, useRef, useState } from 'react';
 import { AnswerEvidence } from '../components/AnswerEvidence/AnswerEvidence';
 import { getQuestionById, getSimilarQuestions } from '../data/questions';
 import { SourceBreakdown } from '../components/SourceBreakdown/SourceBreakdown';
+import { explanationAttribution } from '../utils/explanation-attribution';
 import type { QuizResult } from '../types/quiz';
 import { BankSimilarQuestionItem } from '../components/BankSimilarQuestionItem/BankSimilarQuestionItem';
 import { StarButton } from '../components/StarButton/StarButton';
@@ -235,6 +236,7 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
               if (!question) return null;
 
               const qid = question.id;
+              const attribution = explanationAttribution(question.provenance?.source_type);
 
               return (
                 <article key={answer.questionId} className="wrong-item">
@@ -303,12 +305,15 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                     <RemoveFromReview questionId={qid} label={`第 ${index + 1} 題移出待複習`} />
 
                     {question.explanation && (
-                      <section className="wrong-explanation" aria-label="題庫解析">
+                      <section className="wrong-explanation" aria-label={attribution.label}>
                         <div className="wrong-explanation__header">
                           <span className="material-icons sm" aria-hidden="true">
                             menu_book
                           </span>
-                          <span>題庫解析</span>
+                          <span>{attribution.label}</span>
+                          {attribution.caveat && (
+                            <span className="wrong-explanation__grade">{attribution.caveat}</span>
+                          )}
                         </div>
                         {question.explanation
                           .split(PARAGRAPH_BREAK)

@@ -962,7 +962,7 @@ test.describe('星號的提示排在那一列下面：加星號與取消都不�
       await stubVisitorCounter(context);
       const page = await context.newPage();
       await toResultWithWrongCards(page, fontSize);
-      // 用第二張卡：第一張上面的內容不夠多，手機大小的視窗捲不到讓它的星號貼著底部
+      // 用第二張卡：第一張上面的內容不夠多，1280x720 與 Pixel 7 的視窗捲不到讓它的星號貼著底部
       const button = page.locator('.wrong-item').nth(1).getByRole('button', { name: /加星號/ });
       await toViewportBottom(button);
       for (const way of ways) await toggleTwice(page, button, way, '.wrong-item:nth-child(2) .wrong-stem-row');

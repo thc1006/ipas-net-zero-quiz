@@ -578,12 +578,18 @@
 
 .wrong-explanation__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-xs);
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-success-fg);
   margin-bottom: 2px;
+}
+
+.wrong-explanation__grade {
+  margin-left: auto;
+  font-weight: 500;
 }
 
 .wrong-explanation__body {

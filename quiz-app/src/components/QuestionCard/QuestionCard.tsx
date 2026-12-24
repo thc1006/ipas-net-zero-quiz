@@ -4,6 +4,7 @@ import type { QuizQuestion, QuizOption } from '../../types/quiz';
 import { AnswerEvidence } from '../AnswerEvidence/AnswerEvidence';
 import { SourceBadge } from '../SourceBadge/SourceBadge';
 import { SourceBanner } from '../SourceBanner/SourceBanner';
+import { explanationAttribution } from '../../utils/explanation-attribution';
 import { prettifySourceUrl } from '../../utils/source-label';
 import { officialExamLabel, officialSampleLabel } from '../../utils/official-exam';
 import { findRedundantPrefix } from '../../utils/option-prefix';
@@ -82,16 +83,7 @@ export function QuestionCard({
   const explanationSource = question.provenance?.source_type;
   const isAiAuthoredExplanation = explanationSource === 'ai_generated';
   const isExternalExplanation = explanationSource === 'external_mock';
-  const explanationLabel = isAiAuthoredExplanation
-    ? 'AI 產題解析'
-    : isExternalExplanation
-      ? '外部模擬題解析'
-      : '題庫解析';
-  const explanationCaveat = isAiAuthoredExplanation
-    ? '未經人工逐題審核'
-    : isExternalExplanation
-      ? '第三方撰寫，非本題庫'
-      : null;
+  const { label: explanationLabel, caveat: explanationCaveat } = explanationAttribution(explanationSource);
 
   const getOptionStatus = useCallback(
     (optionKey: string): 'default' | 'selected' | 'correct' | 'incorrect' => {

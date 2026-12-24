@@ -587,3 +587,40 @@ describe('考試模式的錯題檢討', () => {
     expect(screen.getByText('第二段解析。')).toBeInTheDocument();
   });
 });
+
+describe('錯題卡的解析標明是誰寫的', () => {
+  it.each([
+    ['ai_generated', 'AI 產題解析', '未經人工逐題審核'],
+    ['external_mock', '外部模擬題解析', '第三方撰寫，非本題庫'],
+  ] as const)('練習池 %s：標題與但書跟題目頁一樣，不掛題庫解析的名義', (sourceType, label, caveat) => {
+    const pool = {
+      id: 'pool-x',
+      stem: '練習池的題目',
+      options: [{ key: 'A', text: '甲' }, { key: 'B', text: '乙' }],
+      answer: 'A',
+      subject: '考科1',
+      sourceType: 'practice_pool',
+      year: null,
+      hasAnswer: true,
+      explanation: '練習池的解析',
+      provenance: { source_type: sourceType },
+    } as unknown as QuizQuestion;
+    const answer = {
+      questionId: 'pool-x',
+      selectedAnswer: 'B',
+      correctAnswer: 'A',
+      isCorrect: false,
+      timeSpent: 1,
+      timestamp: 1,
+    } as AnswerRecord;
+    render(
+      <ResultPage
+        result={makeResult({ questions: [pool], answers: [answer], correctCount: 0, wrongCount: 1 })}
+        onGoHome={() => {}}
+        onRetry={() => {}}
+      />
+    );
+    expect(screen.getByRole('region', { name: label })).toHaveTextContent(caveat);
+    expect(screen.queryByText('題庫解析')).toBeNull();
+  });
+});
