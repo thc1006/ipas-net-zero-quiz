@@ -35,6 +35,19 @@ export interface ValidationError {
   message: string;
 }
 
+// 引文長度上限，與兩份 schema 的 maxLength 同一條規則（schema-contract.test.ts 兩邊都測）。
+// 照碼位數算，和 JSON Schema 一樣
+export const MAX_QUOTE_LENGTH = 1200;
+
+/** evidence 陣列裡超過上限的那幾則的索引 */
+export function oversizedQuotes(evidence: unknown): number[] {
+  if (!Array.isArray(evidence)) return [];
+  return evidence.flatMap((e, i) => {
+    const quote = (e as { quote?: unknown } | null)?.quote;
+    return typeof quote === 'string' && [...quote].length > MAX_QUOTE_LENGTH ? [i] : [];
+  });
+}
+
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -102,6 +115,9 @@ function validateItem(it: unknown, idx: number, errs: ValidationError[]): void {
   if (!isObj(prov)) {
     errs.push({ path: `${path}.provenance`, message: 'missing or not object' });
     return;
+  }
+  for (const i of oversizedQuotes(prov.evidence)) {
+    errs.push({ path: `${path}.provenance.evidence[${i}].quote`, message: `longer than ${MAX_QUOTE_LENGTH} characters` });
   }
   if (!isOneOf(prov.source_type, SOURCE_TYPES)) {
     errs.push({

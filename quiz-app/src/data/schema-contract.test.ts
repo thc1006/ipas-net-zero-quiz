@@ -59,6 +59,33 @@ describe('schema 與現行資料', () => {
   });
 });
 
+// 逐字比對擋不住抓太多：整頁抓進來的文字每個字都在頁面上。有一則引文曾是七萬多字的準則網頁，
+// 整段跟著練習池的檔案公開下載。上限寫在兩份 schema 與兩支 validator，這裡確認三個放引文的地方、兩邊都擋得到
+describe('引文不能整段整頁抓進來', () => {
+  type Holder = { evidence?: { quote: string }[] };
+  type Item = { metadata?: Holder; provenance?: Holder };
+
+  it.each([
+    ['練習池', pool, validatePoolSchema, validatePracticePool, 'items', 'provenance'],
+    ['主題庫 gist_items', dataset, validateMainSchema, validateMainBank, 'gist_items', 'metadata'],
+    ['主題庫 our_unique_items', dataset, validateMainSchema, validateMainBank, 'our_unique_items', 'metadata'],
+  ] as const)('%s：1200 字放行，1201 字擋下', (_name, source, validate, handWritten, list, holder) => {
+    const doc = clone(source) as unknown as Record<string, Item[]>;
+    const evidence = doc[list].flatMap((item) => item[holder]?.evidence ?? [])[0];
+    expect(evidence, '找不到任何引文 —— 這組案例在空轉').toBeDefined();
+    // 用補充平面的字（UTF-16 占兩個單位）：JSON Schema 數的是碼位，validator 改成數 .length 會在這裡紅
+    evidence.quote = '\u{20000}'.repeat(1200);
+    expect(validate(doc), 'JSON Schema 擋掉了上限以內的引文').toBe(true);
+    expect(handWritten(doc), '手寫 validator 擋掉了上限以內的引文').toEqual([]);
+    evidence.quote = '\u{20000}'.repeat(1201);
+    expect(validate(doc), 'JSON Schema 放行了').toBe(false);
+    expect(validate.errors?.map((e) => e.keyword)).toEqual(['maxLength']);
+    expect(handWritten(doc).map((e) => e.path), '手寫 validator 放行了').toEqual([
+      expect.stringMatching(/\.evidence\[0\]\.quote$/),
+    ]);
+  });
+});
+
 describe('schema 的列舉值必須與 TypeScript 常數完全相同', () => {
   const defOf = (s: unknown, name: string): string[] =>
     ((s as { $defs: Record<string, { enum?: string[] }> }).$defs[name].enum ?? []);
