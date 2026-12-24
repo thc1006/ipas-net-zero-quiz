@@ -56,6 +56,8 @@ tools/ 頂層新增、移除或改名工具時，同時改 `tools/tests/test_off
   核准後用 `--reassemble`（離線，不讀 PDF）同步，並確認 diff 只有那些欄位。答案相關的欄位不是衍生欄位：它們一變，`--reassemble` 就拒寫（還原題的答案與 PDF 不同
   卻沒有列在 `ANSWER_OVERRIDES`；主庫重複題的答案或來源題與 `DATASET_DUPLICATES` 登記的不同）。
   拒寫、要改工具裡的修正表或配對表（`DATASET_DUPLICATES`）、或來源 PDF 變了（`--emit`）→ 先問（見下方升級規則）。
+- **絕不**在 app 程式 import `integrated_dataset.json`（一律 `virtual:main-bank`），**絕不**調高 `vite.config.ts` 的
+  `CRAWLER_FILE_LIMIT`。出貨的 JS／CSS／HTML 超過這個上限時 build 會擋：Googlebot 只抓每個檔案的前 2 MB，要拆檔。
 
 ## 升級規則
 

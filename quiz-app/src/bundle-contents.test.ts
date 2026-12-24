@@ -20,13 +20,37 @@ const base64 = pkg.toString('base64');
 const dir = mkdtempSync(join(tmpdir(), 'bundle-contents-'));
 afterAll(() => rmSync(dir, { recursive: true }));
 
-// 題庫那一半的檢查要看到兩份題庫各是一個 JSON.parse 字串，否則每一個案例都會紅在那裡
-const bankModules = Object.fromEntries(
-  ['integrated_dataset.json', 'practice_pool.json'].map((name) => {
-    const id = join(root, 'src/data', name);
-    return [id, { code: `export default JSON.parse(${JSON.stringify(readFileSync(id, 'utf-8'))})` }];
-  })
-);
+// 題庫那一半的檢查要看到練習池是一個 JSON.parse 字串、主題庫的各片接起來等於整份檔案，否則每一個案例都會紅在那裡
+const moduleOf = (value: unknown) => ({ code: `export default JSON.parse(${JSON.stringify(JSON.stringify(value))})` });
+const readData = (name: string) => JSON.parse(readFileSync(join(root, 'src/data', name), 'utf-8'));
+const poolId = join(root, 'src/data/practice_pool.json');
+const rawBankId = join(root, 'src/data/integrated_dataset.json');
+const headId = '\0virtual:main-bank';
+const shardId = (i: number) => `\0virtual:main-bank/${i}`;
+
+const bank = readData('integrated_dataset.json') as { gist_items: unknown[]; our_unique_items: unknown[] };
+const head = { ...bank, gist_items: [], our_unique_items: [] };
+// 切成 count 片（超過 10 片時，照字串排序會把第 10 片排到第 2 片前面）
+function shardsOf(count: number): Record<string, unknown[]>[] {
+  const part = (items: unknown[], i: number) =>
+    items.slice(Math.floor((items.length * i) / count), Math.floor((items.length * (i + 1)) / count));
+  return Array.from({ length: count }, (_, i) => ({
+    gist_items: part(bank.gist_items, i),
+    our_unique_items: part(bank.our_unique_items, i),
+  }));
+}
+
+function modulesWith(shards: unknown[], extra: Record<string, { code: string }> = {}): Record<string, { code: string }> {
+  return {
+    [poolId]: moduleOf(readData('practice_pool.json')),
+    [headId]: moduleOf(head),
+    // 倒著放：真的 build 裡 chunk 的順序不保證照編號，檢查要自己排
+    ...Object.fromEntries(shards.map((shard, i) => [shardId(i), moduleOf(shard)]).reverse()),
+    ...extra,
+  };
+}
+
+const bankModules = modulesWith(shardsOf(3));
 
 interface Output {
   body?: string | Buffer;
@@ -122,10 +146,33 @@ describe('bundle-contents', () => {
   });
 
   it('題庫不是整份以一個 JSON.parse 字串載入就擋下', () => {
-    const id = join(root, 'src/data/practice_pool.json');
+    const id = poolId;
     const message = /practice_pool\.json 的模組不是/;
     expect(() => run({}, {}, { ...bankModules, [id]: { code: 'export default { items: [] }' } })).toThrow(message);
     expect(() => run({}, {}, { ...bankModules, [id]: { code: `export default JSON.parse('{"items":[]}')` } })).toThrow(message);
+  });
+
+  it('主題庫超過十片時照編號接，不是照字串排序', () => {
+    run({}, {}, modulesWith(shardsOf(12)));
+  });
+
+  it('主題庫沒有整份出貨就擋下：少一片、內容不同、沒有 head、片不是 JSON.parse', () => {
+    const message = /integrated_dataset\.json 沒有整份出貨/;
+    const shards = shardsOf(3);
+    expect(() => run({}, {}, modulesWith(shards.slice(0, 2)))).toThrow(message);
+    expect(() => run({}, {}, modulesWith([shards[1], shards[0], shards[2]]))).toThrow(message);
+    const altered = structuredClone(shards);
+    (altered[2].our_unique_items[0] as { question: string }).question += '。';
+    expect(() => run({}, {}, modulesWith(altered))).toThrow(message);
+    const noHead = Object.fromEntries(Object.entries(bankModules).filter(([id]) => id !== headId));
+    expect(() => run({}, {}, noHead)).toThrow(message);
+    const literal = { ...bankModules, [shardId(0)]: { code: `export default ${JSON.stringify(shards[0])}` } };
+    expect(() => run({}, {}, literal)).toThrow(message);
+  });
+
+  it('主題庫的原始 JSON 模組被打包進去就擋下', () => {
+    const extra = { [rawBankId]: moduleOf(bank) };
+    expect(() => run({}, {}, modulesWith(shardsOf(3), extra))).toThrow(/整份被打包進去了/);
   });
 
   it('.map 不看：sourcesContent 是原始碼，data/app-meta.ts 的註解就寫著這個字', () => {

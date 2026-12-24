@@ -14,7 +14,7 @@ import { isQuestionScorable } from '../utils/scorable';
 import { sourceCandidates } from '../utils/question-source';
 
 // 載入原始資料（build 時會被 Vite 處理）
-import rawData from './integrated_dataset.json';
+import rawData from 'virtual:main-bank';
 import { dedupeByContent as sharedDedupe } from '../utils/question-identity';
 import { officialExamReference, officialSampleReference } from '../utils/official-exam';
 import { acceptedKeys, formatKeys, runtimeKey } from '../utils/answer-key';
