@@ -1,12 +1,12 @@
 # 淨零碳規劃管理師備考神器
 
-> iPAS 淨零碳規劃管理師「初級」能力鑑定考古題線上測驗工具。983 題主題庫 + 154 題加強練習（含 IFRS S1/S2、ISSB 整合 TCFD、永續揭露準則、ISO 14064、CBAM、SBTi、GRI、ESRS、碳足跡、情境分析等 2026 重點議題）。題目附一手出處（primary-source URL），AI 解析符合 EU AI Act Art.50 揭露要求。
+> iPAS 淨零碳規劃管理師「初級」能力鑑定考古題線上測驗工具。983 題主題庫 + 154 題加強練習（含 IFRS S1/S2、ISSB 整合 TCFD、永續揭露準則、ISO 14064、CBAM、SBTi、GRI、ESRS、碳足跡、情境分析等 2026 重點議題）。題目附一手出處（primary-source URL），AI 產題依 EU AI Act Art.50 揭露。
 
 本檔遵循 [llms.txt](https://llmstxt.org/) 提案格式，協助 LLM 代理人（Cursor、GitHub Copilot、Claude、ChatGPT search、Perplexity 等）以最少 token 理解本站用途與內容範圍。
 
 ## 主要資源
 
-- [線上測驗 SPA](%PLATFORM_SITE_URL%)：React + TypeScript 單頁應用，提供考古題練習、考試模擬、AI 輔助解析、來源追溯
+- [線上測驗 SPA](%PLATFORM_SITE_URL%)：React + TypeScript 單頁應用，提供考古題練習、考試模擬、題庫解析、來源追溯
 - [GitHub Repo](https://github.com/thc1006/ipas-net-zero-quiz)：AGPL-3.0-or-later 授權（原始碼）+ CC BY-SA 4.0（自製內容），開源、含完整題庫 JSON 與 schema 驗證
 
 ## 適用對象
@@ -66,7 +66,6 @@
 
 - 純前端 SPA（React 19 + TypeScript + Vite），部署於 GitHub Pages
 - 資料 schema 啟動時於 dev 模式 fail-fast 驗證
-- AI 輔助解析使用 puter.js（OpenAI / Anthropic / Google 等多模型）
 - 來源徽章區分主題庫 / 模擬 / AI 產題；AI 產題附 quality_flags（時效性 / 爭議 / 低信心）
 
 ## 授權

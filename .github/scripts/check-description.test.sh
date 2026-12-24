@@ -14,7 +14,7 @@ pass=0
 fail=0
 
 # 真實世界的 description（含一堆會干擾的數字）
-REAL_TAIL='（含 IFRS S1/S2、ISSB 整合 TCFD、永續揭露準則、ISO 14064、CBAM、SBTi）。React + TypeScript SPA + AI 輔助解析（puter.js），符合 EU AI Act Art.50 揭露。'
+REAL_TAIL='（含 IFRS S1/S2、ISSB 整合 TCFD、永續揭露準則、ISO 14064、CBAM、SBTi）。React + TypeScript SPA，AI 產題依 EU AI Act Art.50 揭露。'
 
 expect_rc() {
   local name="$1" want="$2" desc="$3" main="$4" pool="$5"

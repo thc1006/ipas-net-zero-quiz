@@ -43,8 +43,6 @@ export default defineConfig({
         '**/*.d.ts',
         // 資料 fixtures
         'src/data/*.json',
-        // 需要 puter.js + puter.ai.chat mock，屬整合測試範疇（codecov.yml 同步 ignore）
-        'src/utils/ai-helper.ts',
       ],
     },
   },

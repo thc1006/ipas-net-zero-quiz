@@ -1,7 +1,6 @@
 // QuestionCard 元件 - 顯示單一題目和選項
 import { useCallback, useId, useMemo, useState } from 'react';
 import type { QuizQuestion, QuizOption } from '../../types/quiz';
-import { explainQuestion, type AIResponse } from '../../utils/ai-helper';
 import { AnswerEvidence } from '../AnswerEvidence/AnswerEvidence';
 import { SourceBadge } from '../SourceBadge/SourceBadge';
 import { SourceBanner } from '../SourceBanner/SourceBanner';
@@ -52,7 +51,6 @@ export function QuestionCard({
   const [movedTo, setMovedTo] = useState<string | null>(null);
   const [keyboardInOptions, setKeyboardInOptions] = useState(false);
   const shownAnswer = selectedAnswer ?? movedTo;
-  const [aiResponse, setAiResponse] = useState<AIResponse | null>(null);
   const sourceLabels = useMemo(
     () =>
       (question.sources ?? []).map((url) => ({ url, label: prettifySourceUrl(url) })),
@@ -69,7 +67,6 @@ export function QuestionCard({
     () => (question.hasAnswer ? allStats[question.id] ?? null : null),
     [question.id, question.hasAnswer, allStats]
   );
-  const [isLoadingAI, setIsLoadingAI] = useState(false);
 
   // 解析的標題本身就是一種背書，所以它要說出**這段字是誰寫的**。
   //
@@ -172,28 +169,6 @@ export function QuestionCard({
     setMovedTo(null);
     setKeyboardInOptions(false);
   }, []);
-
-  // 請求 AI 解釋
-  const handleAskAI = useCallback(async () => {
-    if (isLoadingAI) return;
-
-    setIsLoadingAI(true);
-    setAiResponse(null);
-
-    try {
-      const response = await explainQuestion(question);
-      setAiResponse(response);
-    } catch {
-      setAiResponse({
-        success: false,
-        content: '',
-        confidence: 0,
-        error: '請求失敗，請稍後再試',
-      });
-    } finally {
-      setIsLoadingAI(false);
-    }
-  }, [question, isLoadingAI]);
 
   // 進場只淡入，不用 transform 位移：Firefox 選 scroll anchor 時跳過有 transform 的題卡，選到排在提示下面的導覽列，
   // 一直用到下一次捲動。之後在題卡裡插進提示（星號的提示、存不進去的說明），整頁就往上捲，剛按的星號跑到頁首底下
@@ -334,9 +309,7 @@ export function QuestionCard({
       )}
 
       {/* 題庫解析 —— 人工／來源約束寫成，且通過反捏造閘門。
-          先前完全沒有渲染：918 則解析躺在資料裡，畫面上卻只有一顆「AI 解析」按鈕，
-          等於讓未經審核的生成內容取代已審核的內容。順序固定為
-          答案 → 題庫解析 → 答案依據 → 參考來源 → AI 延伸。 */}
+          順序固定為：答案 → 題庫解析 → 答案依據 → 參考來源。 */}
       {showAnswer && question.explanation && (
         <section
           className={`curated-explanation${
@@ -360,7 +333,7 @@ export function QuestionCard({
         </section>
       )}
 
-      {/* 答案揭曉後才顯示依據與來源；順序：題庫解析 → 答案依據 → 參考來源 → AI 延伸 */}
+      {/* 答案揭曉後才顯示依據與來源；順序：題庫解析 → 答案依據 → 參考來源 */}
       {showAnswer && (
         <>
         <AnswerEvidence evidence={question.evidence} />
@@ -388,58 +361,6 @@ export function QuestionCard({
           </div>
         )}
         </>
-      )}
-
-      {/* AI 解析區 */}
-      {showAnswer && (
-        <div className="ai-section">
-          {!aiResponse && !isLoadingAI && (
-            <button
-              className="btn btn-secondary ai-explain-btn"
-              onClick={handleAskAI}
-              disabled={isLoadingAI}
-            >
-              <span className="material-icons">smart_toy</span>
-              AI 延伸說明（未經人工審核）
-            </button>
-          )}
-
-          {isLoadingAI && (
-            <div className="ai-loading">
-              <span className="material-icons rotating">sync</span>
-              <span>AI 分析中...</span>
-            </div>
-          )}
-
-          {aiResponse && (
-            <div className={`ai-response ${aiResponse.success ? 'success' : 'error'}`}>
-              <div className="ai-response-header">
-                <span className="material-icons">smart_toy</span>
-                <span>AI 解析</span>
-                {/* 先前這裡渲染「信心度 85%」。那個數字來自回覆長度與關鍵詞加總，
-                    與答案正確與否無關 —— 一個憑空生成卻看起來精確的百分比，
-                    比不顯示更糟。改為據實說明這段內容的性質。 */}
-                <span className="confidence-badge">未經人工審核</span>
-              </div>
-              {aiResponse.success ? (
-                <div className="ai-response-content">
-                  {aiResponse.content.split('\n').map((line, i) => (
-                    <p
-                      key={i}
-                      dangerouslySetInnerHTML={{ __html: renderMarkdown(line) }}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="ai-response-error">
-                  <span className="material-icons">error_outline</span>
-                  <span>{aiResponse.error}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-        </div>
       )}
     </article>
   );

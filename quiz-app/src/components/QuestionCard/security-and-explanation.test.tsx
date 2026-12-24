@@ -1,7 +1,6 @@
 // 兩件會安靜出事的事情：
-// 1. AI 回覆是第三方輸入，卻被丟進 dangerouslySetInnerHTML —— 沒有逸出就是 DOM XSS。
-// 2. 918 則人工解析躺在資料裡從不顯示，畫面上只有一顆 AI 按鈕，
-//    等於讓未經審核的生成內容取代已審核的內容。
+// 1. 解析是資料（部分由模型產生或從第三方匯入），卻被丟進 dangerouslySetInnerHTML —— 沒有逸出就是 DOM XSS。
+// 2. 918 則人工解析躺在資料裡從不顯示，使用者看不到已審核的內容。
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QuestionCard } from './QuestionCard';
@@ -24,7 +23,7 @@ const base: QuizQuestion = {
   hasAnswer: true,
 };
 
-describe('AI 輸出不得注入 HTML', () => {
+describe('解析文字不得注入 HTML', () => {
   it.each([
     '<img src=x onerror="window.__xss = 1">',
     '<script>window.__xss = 1</script>',
@@ -102,13 +101,6 @@ describe('題庫解析必須被看見', () => {
     );
     expect(screen.getByLabelText('題庫解析')).toBeInTheDocument();
     expect(screen.getByText('這是人工審核過的解析。')).toBeInTheDocument();
-  });
-
-  it('AI 按鈕明示未經人工審核', () => {
-    render(
-      <QuestionCard question={base} questionNumber={1} showAnswer onSelectAnswer={vi.fn()} />
-    );
-    expect(screen.getByRole('button', { name: /未經人工審核/ })).toBeInTheDocument();
   });
 
   it('沒有解析的題目不出現空區塊', () => {

@@ -12,8 +12,8 @@ function escapeHtml(text: string): string {
  * 簡易 Markdown 轉 HTML
  * 支援：**粗體**、*斜體*、`程式碼`、標題、清單
  *
- * **輸出會被丟進 dangerouslySetInnerHTML，而輸入來自第三方 AI 服務。**
- * 因此第一步一定是把原始 HTML 逸出掉：先前沒有這一步，模型只要回
+ * **輸出會被丟進 dangerouslySetInnerHTML，而輸入是題庫裡的解析，部分是模型產生或從第三方匯入。**
+ * 因此第一步一定是把原始 HTML 逸出掉：少了這一步，解析裡只要有
  * `<img src=x onerror=...>`，那段 HTML 就會被瀏覽器當成標籤執行。
  * 逸出之後，唯一會出現在輸出裡的標籤是本函式自己插入的 strong / em / code。
  */

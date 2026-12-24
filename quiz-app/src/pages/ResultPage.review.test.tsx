@@ -12,11 +12,6 @@ import {
 import { installRealLocalStorage } from '../utils/__fixtures__/real-local-storage';
 import type { AnswerRecord, QuizQuestion, QuizResult } from '../types/quiz';
 
-vi.mock('../utils/ai-helper', () => ({
-  explainQuestionStream: vi.fn(),
-  generateSimilarQuestionStream: vi.fn(),
-}));
-
 const question: QuizQuestion = {
   id: 'q1',
   stem: '題幹',
