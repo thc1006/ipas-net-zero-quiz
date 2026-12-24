@@ -831,11 +831,15 @@ type StarState = Awaited<ReturnType<typeof starState>>;
 const sameSpot = (s: StarState) => ({ top: s.top, left: s.left, scrollY: s.scrollY });
 
 /** 把元素捲到視窗底部上方 20px */
-const toViewportBottom = (target: Locator) =>
-  target.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    window.scrollBy(0, r.bottom - (window.innerHeight - 20));
+// 捲完要確認到了：上面的內容不夠多時 scrollBy 停在最上面，後面量的就不是「在視窗底部」
+// （WebKit 與 Firefox 的捲動量有小數，差 1px 以內）
+const toViewportBottom = async (target: Locator) => {
+  const off = await target.evaluate((el) => {
+    window.scrollBy(0, el.getBoundingClientRect().bottom - (window.innerHeight - 20));
+    return el.getBoundingClientRect().bottom - (window.innerHeight - 20);
   });
+  expect(Math.abs(off), '前提：捲得到視窗底部上方 20px').toBeLessThanOrEqual(1.5);
+};
 
 /**
  * 題目頁捲回最上面（開始按鈕在首頁下方，換到題目頁時還捲在那裡）；星號在視窗底部上方 20px 以下的話
@@ -958,12 +962,10 @@ test.describe('星號的提示排在那一列下面：加星號與取消都不�
       await stubVisitorCounter(context);
       const page = await context.newPage();
       await toResultWithWrongCards(page, fontSize);
-      const button = page.locator('.wrong-item').first().getByRole('button', { name: /加星號/ });
+      // 用第二張卡：第一張上面的內容不夠多，1280x720 與 Pixel 7 的視窗捲不到讓它的星號貼著底部
+      const button = page.locator('.wrong-item').nth(1).getByRole('button', { name: /加星號/ });
       await toViewportBottom(button);
-      const start = await button.boundingBox();
-      // 前提：結果頁夠高，星號捲得到視窗底部上方 20px（WebKit 與 Firefox 的捲動量有小數，差 1px 以內）
-      expect(Math.abs(start!.y + start!.height - (viewport.height - 20)), `前提：星號在視窗底部上方 20px ${JSON.stringify(start)}`).toBeLessThanOrEqual(1.5);
-      for (const way of ways) await toggleTwice(page, button, way, '.wrong-item:first-child .wrong-stem-row');
+      for (const way of ways) await toggleTwice(page, button, way, '.wrong-item:nth-child(2) .wrong-stem-row');
       await context.close();
     });
   }
@@ -1579,12 +1581,12 @@ test.describe('星號在視窗底部：提示在視窗外時', () => {
       await stubVisitorCounter(context);
       const page = await context.newPage();
       await toResultWithWrongCards(page, fontSize);
-      const button = page.locator('.wrong-item').first().getByRole('button', { name: /加星號/ });
+      const button = page.locator('.wrong-item').nth(1).getByRole('button', { name: /加星號/ });
       await toViewportBottom(button);
       await settleAnimations(page);
       const before = await starState(button);
       await page.mouse.click(before.x, before.y);
-      const tip = page.locator('.wrong-item:first-child .wrong-stem-row + .review-notice');
+      const tip = page.locator('.wrong-item:nth-child(2) .wrong-stem-row + .review-notice');
       await expect(tip).toHaveText(TIP);
       await nextFrames(page);
       await nextFrames(page);
@@ -1611,7 +1613,7 @@ test.describe('星號在視窗底部：提示在視窗外時', () => {
         await stubVisitorCounter(context);
         const page = await context.newPage();
         await toResultWithWrongCards(page, fontSize);
-        const button = page.locator('.wrong-item').first().getByRole('button', { name: /加星號/ });
+        const button = page.locator('.wrong-item').nth(1).getByRole('button', { name: /加星號/ });
         if (way === 'Space') await button.focus();
         await toViewportBottom(button);
         await settleAnimations(page);
@@ -1619,7 +1621,7 @@ test.describe('星號在視窗底部：提示在視窗外時', () => {
         const before = await starState(button);
         if (way === 'Space') await page.keyboard.press('Space');
         else await page.mouse.click(before.x, before.y);
-        const notice = page.locator('.wrong-item:first-child .wrong-stem-row + .review-notice');
+        const notice = page.locator('.wrong-item:nth-child(2) .wrong-stem-row + .review-notice');
         await expect(notice).toHaveText(NOT_SAVED);
         await expect(button).toHaveAttribute('aria-pressed', 'false');
         await nextFrames(page);

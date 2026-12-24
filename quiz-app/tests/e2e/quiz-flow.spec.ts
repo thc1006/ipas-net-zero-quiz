@@ -127,12 +127,6 @@ test.describe('測驗流程', () => {
 
   // gist-1 的卡原本會撐寬頁面（Chromium 在 390px 寬是 477px），勾與叉被推出畫面；另外注入不能斷行的字串，涵蓋題幹與選項
   test('手機寬度：長網址與不能斷行的字串不會撐寬頁面，勾與叉都在畫面裡', async ({ page }) => {
-    await page.route('https://js.puter.com/v2/', (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        body: `window.puter = { ai: { chat: async () => '回覆' }, auth: { isSignedIn: () => true, getUser: async () => ({ username: 'stub' }), signIn: async () => {} } };`,
-      })
-    );
     await page.setViewportSize({ width: 320, height: 800 });
     await page.getByLabel('隨機出題順序').uncheck();
     await page.getByLabel(/題數/i).fill('1');
@@ -146,11 +140,8 @@ test.describe('測驗流程', () => {
     );
     expect(realOverflow, 'gist-1 的錯題卡把頁面撐寬了').toBe(0);
 
-    await page.locator('.btn-ai').click();
-    await page.locator('.ai-content p').first().waitFor();
-
     const long = 'x'.repeat(200);
-    for (const selector of ['.wrong-stem', '.wrong-option__text', '.wrong-explanation__body', '.answer-evidence__link', '.ai-content p']) {
+    for (const selector of ['.wrong-stem', '.wrong-option__text', '.wrong-explanation__body', '.answer-evidence__link']) {
       await page.locator(selector).first().evaluate((el, text) => {
         el.textContent = text;
       }, long);

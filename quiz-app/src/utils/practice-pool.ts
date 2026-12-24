@@ -161,7 +161,7 @@ export function toQuizQuestion(item: PracticePoolItem): QuizQuestion & {
     options: item.options,
     answer: item.answer,
     // 人工審核過的解析先前在這裡被丟掉：154 題練習池全部有解析，卻一則都傳不出去，
-    // 使用者只能改按 AI 重猜一次。
+    // 使用者在畫面上看不到任何解析。
     explanation: item.explanation ?? null,
     subject,
     sourceType: 'practice_pool',

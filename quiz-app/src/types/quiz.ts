@@ -214,7 +214,7 @@ export interface QuizQuestion {
   officialExam?: OfficialExam;
   /** 參考樣題的出處（版次、科目、題號）；UI 在題卡上標出來 */
   officialSample?: OfficialSample;
-  /** 解析文字（給 AI helper 與 UI 參考），可能為空 */
+  /** 解析文字（UI 顯示用），可能為空 */
   explanation?: string | null;
   /** 練習池題目專屬：UI 用以渲染來源徽章；主題庫題不帶 */
   provenance?: {

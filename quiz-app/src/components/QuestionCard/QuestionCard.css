@@ -297,114 +297,6 @@
   font-size: var(--font-size-sm);
 }
 
-/* AI 解析區 */
-.ai-section {
-  margin-top: var(--spacing-lg);
-  padding-top: var(--spacing-md);
-  border-top: 1px solid var(--color-divider);
-}
-
-.ai-explain-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-}
-
-.ai-loading {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-md);
-  background: var(--color-surface-variant);
-  border-radius: var(--radius-md);
-  color: var(--color-text-secondary);
-}
-
-.ai-loading .material-icons.rotating {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.ai-response {
-  background: var(--color-surface-variant);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.ai-response-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 500;
-}
-
-.ai-response-header .confidence-badge {
-  margin-left: auto;
-  padding: 2px 8px;
-  /* 不疊 20% 白底（會沖淡 header 實色、使 12px 白字在 primary/error header 上 <4.5:1）；
-     改透明底 + currentColor 邊框，文字沿用 header 已驗證的 on-color 對比 */
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-xs);
-}
-
-.ai-response-content {
-  padding: var(--spacing-md);
-  line-height: 1.8;
-}
-
-.ai-response-content p {
-  margin-bottom: var(--spacing-sm);
-}
-
-.ai-response-content p:last-child {
-  margin-bottom: 0;
-}
-
-.ai-response-content p:empty {
-  display: none;
-}
-
-.ai-response-content strong {
-  font-weight: 700;
-  color: var(--color-text-primary);
-}
-
-.ai-response-content code {
-  background: var(--color-surface);
-  padding: 0.1em 0.4em;
-  border-radius: 4px;
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 0.9em;
-}
-
-.ai-response-content em {
-  font-style: italic;
-}
-
-.ai-response-error {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-md);
-  color: var(--color-error-fg);
-}
-
-.ai-response.error .ai-response-header {
-  background: var(--color-error-solid);
-  /* 標頭前景在深色主題是近黑（--color-on-primary=#1c1b1f），會跟深紅 solid 撞成低對比；
-     實填底一律用純白 on-color */
-  color: var(--color-on-error);
-}
-
 /* 響應式 */
 @media (max-width: 768px) {
   .question-stem p {
@@ -422,10 +314,6 @@
   }
 
   .option-text {
-    font-size: var(--font-size-sm);
-  }
-
-  .ai-response-content {
     font-size: var(--font-size-sm);
   }
 }
@@ -505,9 +393,6 @@
   .question-actions .btn {
     width: 100%;
   }
-  .ai-response-content {
-    font-size: var(--font-size-sm);
-  }
   .question-sources {
     font-size: var(--font-size-xs);
   }
@@ -524,7 +409,7 @@
   opacity: 0.6;
 }
 
-/* 題庫解析（人工／來源約束）—— 排在 AI 延伸說明之前 */
+/* 題庫解析（人工／來源約束）—— 排在答案依據之前 */
 .curated-explanation {
   margin-top: var(--spacing-md);
   padding: var(--spacing-md);
