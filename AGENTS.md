@@ -128,6 +128,10 @@ UNFCCC 的條約出版本）CI 不核對原文：要在 `EXTRA_SOURCES` 登記�
 sha256），再跑 `uv run --locked --project tools python tools/import_official_exam.py --verify-extra --cache <快取目錄>`
 （空白不計，引文不能跨頁）。
 
+官方公告任一個選項都給分的題目（PDF 答案欄印「B或D」）：題庫用 `accepted_answers`，**不寫** `answer`。
+程式讀答案一律經 `quiz-app/src/utils/answer-key.ts`（工具端 `ipas_exam_pdf.answer_keys`），**絕不**直接比 `.answer`；
+新的資料檢查要能看到這種題目，不要寫 `it.answer && ...` 把它跳過。
+
 ## 寫 gate 時
 
 - **每一道 gate 都要 mutation 驗證**：故意把資料或程式改壞，它必須轉紅。做不到就是空轉。

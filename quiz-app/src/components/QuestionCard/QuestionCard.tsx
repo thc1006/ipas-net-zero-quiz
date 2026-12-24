@@ -17,6 +17,7 @@ import { ButtonNotice } from '../ReviewNotice/ReviewNotice';
 import { RemoveFromReview } from '../RemoveFromReview/RemoveFromReview';
 import { revealBelowHeader } from '../../utils/reveal-focus';
 import './QuestionCard.css';
+import { answerLabel, formatKeys, isAccepted, isAnyOf } from '../../utils/answer-key';
 
 export interface QuestionCardProps {
   question: QuizQuestion;
@@ -92,16 +93,19 @@ export function QuestionCard({
       }
 
       // 顯示答案模式
-      if (question.answer === optionKey) {
+      if (isAccepted(question, optionKey)) {
         return 'correct';
       }
-      if (selectedAnswer === optionKey && selectedAnswer !== question.answer) {
+      if (selectedAnswer === optionKey) {
         return 'incorrect';
       }
       return 'default';
     },
-    [showAnswer, selectedAnswer, shownAnswer, question.answer]
+    [showAnswer, selectedAnswer, shownAnswer, question]
   );
+  // 任一個都給分的題目：答對時，另一個給分選項標「也給分」
+  const alsoAccepted = (optionKey: string) =>
+    showAnswer && optionKey !== selectedAnswer && isAccepted(question, selectedAnswer) && isAccepted(question, optionKey);
 
   const handleOptionClick = useCallback(
     (optionKey: string) => {
@@ -273,6 +277,8 @@ export function QuestionCard({
             key={option.key}
             option={option}
             status={getOptionStatus(option.key)}
+            correctLabel={answerLabel(question)}
+            tag={alsoAccepted(option.key) ? '也給分' : null}
             isSelected={shownAnswer === option.key}
             isDisabled={showAnswer}
             commitOnClick={!!onKeyboardAnswered}
@@ -288,8 +294,12 @@ export function QuestionCard({
         <RemoveFromReview
           key={question.id}
           questionId={question.id}
-          answeredCorrectly={selectedAnswer === question.answer}
+          answeredCorrectly={isAccepted(question, selectedAnswer)}
         />
+      )}
+
+      {showAnswer && isAnyOf(question) && (
+        <p className="any-of-notice">本題官方公告的答案是「{formatKeys(question)}」，選任一個都算答對。</p>
       )}
 
       {/* 無答案提示 */}
@@ -365,6 +375,10 @@ const noop = () => {};
 interface OptionButtonProps {
   option: QuizOption;
   status: 'default' | 'selected' | 'correct' | 'incorrect';
+  /** 打勾圖示的名稱：正確答案，或任一個都給分時的給分答案 */
+  correctLabel: string;
+  /** 選項後面的小字；沒有就不畫 */
+  tag: string | null;
   isSelected: boolean;
   isDisabled: boolean;
   /** 點了就作答：方向鍵移到的選項已經是 checked，再點不會有 change，要看 click */
@@ -378,6 +392,8 @@ interface OptionButtonProps {
 function OptionButton({
   option,
   status,
+  correctLabel,
+  tag,
   isSelected,
   isDisabled,
   commitOnClick,
@@ -418,8 +434,9 @@ function OptionButton({
       </span>
       {/* 選了、還沒揭曉：實心圓點，不只靠顏色（#148）。radio 本身已是 checked，報讀不必再念一次 */}
       {status === 'selected' && <span className="option-selected-mark" aria-hidden="true" />}
+      {tag && <span className="option-tag">{tag}</span>}
       {status === 'correct' && (
-        <span className="option-icon material-icons" aria-label="正確答案">
+        <span className="option-icon material-icons" aria-label={correctLabel}>
           check_circle
         </span>
       )}

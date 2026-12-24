@@ -12,6 +12,8 @@ import { allQuestions } from '../data/questions';
 import dataset from '../data/integrated_dataset.json';
 import { officialSessions } from './question-source';
 import { isQuestionScorable } from './scorable';
+import type { RecordedAnswerKey } from '../types/quiz';
+import { recordedKey } from './answer-key';
 
 const STORAGE_KEY = 'ipas-quiz-in-progress-v2';
 const LEGACY_STORAGE_KEY = 'ipas-quiz-in-progress'; // v1 舊 key
@@ -94,7 +96,7 @@ describe('quiz-progress-storage', () => {
 
     function storeSave(
       questions: unknown[],
-      answers: { questionId: string; correctAnswer: string | null }[] = [],
+      answers: ({ questionId: string } & RecordedAnswerKey)[] = [],
       overrides: { key?: string; version?: number; config?: Partial<NonNullable<QuizState['config']>> } = {}
     ): void {
       localStorage.setItem(
@@ -113,12 +115,12 @@ describe('quiz-progress-storage', () => {
     }
 
     it.each(renames)('進度裡的 $oldId 續作成 $newId，作答紀錄跟著走', ({ oldId, newId }) => {
-      const answer = allQuestions.find((q) => q.id === newId)!.answer;
+      const renamed = allQuestions.find((q) => q.id === newId)!;
       storeSave(
         [others[0].id, oldId, others[1].id],
         [
-          { questionId: others[0].id, correctAnswer: others[0].answer },
-          { questionId: oldId, correctAnswer: answer },
+          { questionId: others[0].id, ...recordedKey(others[0]) },
+          { questionId: oldId, ...recordedKey(renamed) },
         ]
       );
 
@@ -132,7 +134,7 @@ describe('quiz-progress-storage', () => {
     it.each(renames)('整題存下來的舊題 $oldId（題幹是舊的）一樣續作，換成現行題庫的題目', ({ oldId, newId }) => {
       const current = allQuestions.find((q) => q.id === newId)!;
       const stale = { ...current, id: oldId, stem: `${current.stem}（舊題幹）` };
-      storeSave([others[0], stale], [{ questionId: oldId, correctAnswer: current.answer }]);
+      storeSave([others[0], stale], [{ questionId: oldId, ...recordedKey(current) }]);
 
       const state = loadProgress()!.state;
 

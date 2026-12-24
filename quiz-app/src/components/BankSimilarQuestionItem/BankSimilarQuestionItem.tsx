@@ -11,6 +11,7 @@ import { subjectLabel } from '../../utils/subject-label';
 import { findRedundantPrefix } from '../../utils/option-prefix';
 import '../QuestionCard/QuestionCard.css';
 import './BankSimilarQuestionItem.css';
+import { acceptedKeys, answerLabel, formatKeys, isAccepted } from '../../utils/answer-key';
 
 export interface BankSimilarQuestionItemProps {
   question: QuizQuestion;
@@ -21,6 +22,7 @@ export interface BankSimilarQuestionItemProps {
 function SimilarOptionRow({
   option,
   status,
+  correctLabel,
   isSelected,
   isDisabled,
   redundantPrefix,
@@ -29,6 +31,7 @@ function SimilarOptionRow({
 }: {
   option: QuizOption;
   status: 'default' | 'selected' | 'correct' | 'incorrect';
+  correctLabel: string;
   isSelected: boolean;
   isDisabled: boolean;
   redundantPrefix: string | null;
@@ -77,7 +80,7 @@ function SimilarOptionRow({
       </span>
       {status === 'selected' && <span className="option-selected-mark" aria-hidden="true" />}
       {status === 'correct' && (
-        <span className="option-icon material-icons" aria-label="正確答案">
+        <span className="option-icon material-icons" aria-label={correctLabel}>
           check_circle
         </span>
       )}
@@ -110,28 +113,22 @@ export function BankSimilarQuestionItem({
     (optionKey: string): 'default' | 'selected' | 'correct' | 'incorrect' => {
       if (!revealed) return 'default';
 
-      const correct = question.answer;
-      if (!question.hasAnswer || correct === null) {
+      if (!question.hasAnswer || acceptedKeys(question).length === 0) {
         return picked === optionKey ? 'selected' : 'default';
       }
 
-      if (optionKey === correct) return 'correct';
-      if (picked === optionKey && picked !== correct) return 'incorrect';
+      if (isAccepted(question, optionKey)) return 'correct';
+      if (picked === optionKey) return 'incorrect';
       return 'default';
     },
-    [revealed, picked, question.answer, question.hasAnswer]
+    [revealed, picked, question]
   );
 
   const handlePick = useCallback((key: QuizOption['key']) => {
     setPicked(key);
   }, []);
 
-  const correctAnswer = question.answer;
-  const isCorrectPick =
-    revealed &&
-    question.hasAnswer &&
-    correctAnswer !== null &&
-    picked === correctAnswer;
+  const isCorrectPick = revealed && question.hasAnswer && isAccepted(question, picked);
 
   if (!question.options?.length) {
     return (
@@ -173,6 +170,7 @@ export function BankSimilarQuestionItem({
               key={option.key}
               option={option}
               status={getOptionStatus(option.key)}
+              correctLabel={answerLabel(question)}
               isSelected={picked === option.key}
               isDisabled={revealed}
               redundantPrefix={redundantPrefix}
@@ -189,7 +187,7 @@ export function BankSimilarQuestionItem({
             aria-live="polite"
             data-testid="bank-similar-reveal"
           >
-            {!question.hasAnswer || correctAnswer === null ? (
+            {!question.hasAnswer || acceptedKeys(question).length === 0 ? (
               <p className="bank-similar-reveal-text muted">
                 <span className="material-icons sm">info</span>
                 此題題庫未標示標準答案；您選擇了 <strong>{picked}</strong>
@@ -198,7 +196,7 @@ export function BankSimilarQuestionItem({
               <>
                 <p className="bank-similar-reveal-text">
                   <span className="material-icons sm">verified</span>
-                  正確答案：<strong>{correctAnswer}</strong>
+                  {answerLabel(question)}：<strong>{formatKeys(question)}</strong>
                   {isCorrectPick ? (
                     <span className="bank-similar-result ok"> — 答對了</span>
                   ) : (

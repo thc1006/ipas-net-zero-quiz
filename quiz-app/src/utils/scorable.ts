@@ -9,6 +9,7 @@
 // 標上旗標就自動離開計分池，而不必依賴某個人記得同時把答案撤掉。
 
 import { BLOCKING_QUALITY_FLAGS } from '../types/practicePool';
+import { acceptedKeys } from './answer-key';
 
 /**
  * 帶這些旗標的題目一律不計分。
@@ -25,6 +26,7 @@ const BLOCKING = new Set<string>(SCORE_BLOCKING_FLAGS);
 
 export interface ScorableQuestion {
   answer?: string | null;
+  acceptedAnswers?: readonly string[];
   hasAnswer?: boolean;
   qualityFlags?: string[];
 }
@@ -33,10 +35,7 @@ export interface ScorableQuestion {
 export function isQuestionScorable(question: ScorableQuestion): boolean {
   // 兩個方向的矛盾狀態都要擋掉：先前只擋 hasAnswer:false + answer:'A'，
   // 卻放行 hasAnswer:true + answer:null —— 那種資料在舊 localStorage 很容易出現。
-  const hasUsableAnswer =
-    question.answer !== null &&
-    question.answer !== undefined &&
-    question.hasAnswer !== false;
+  const hasUsableAnswer = acceptedKeys(question).length > 0 && question.hasAnswer !== false;
   if (!hasUsableAnswer) return false;
   // 壞掉的儲存資料可能讓 qualityFlags 不是陣列（例如舊格式存成字串），
   // 直接 .some() 會在 resume 時 throw。
@@ -47,10 +46,7 @@ export function isQuestionScorable(question: ScorableQuestion): boolean {
 /** 這題為什麼不能計分（給 gate 與除錯用的可讀理由）。 */
 export function whyNotScorable(question: ScorableQuestion): string | null {
   if (isQuestionScorable(question)) return null;
-  const hasUsableAnswer =
-    question.answer !== null &&
-    question.answer !== undefined &&
-    question.hasAnswer !== false;
+  const hasUsableAnswer = acceptedKeys(question).length > 0 && question.hasAnswer !== false;
   if (!hasUsableAnswer) return '沒有標準答案';
   const flags = Array.isArray(question.qualityFlags) ? question.qualityFlags : [];
   const hit = flags.filter((flag) => BLOCKING.has(flag));

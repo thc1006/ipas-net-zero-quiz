@@ -24,6 +24,7 @@ import { __resetReviewPoolForTesting } from '../utils/review-pool';
 import { buildFixturePool } from '../utils/__fixtures__/practice-pool-fixture';
 import { isQuestionScorable } from '../utils/scorable';
 import type { QuizConfig, QuizQuestion, ReviewSource } from '../types/quiz';
+import { acceptedKeys, isAccepted } from '../utils/answer-key';
 
 vi.mock('../utils/practice-pool', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/practice-pool')>();
@@ -33,7 +34,7 @@ vi.mock('../utils/practice-pool', async (importOriginal) => {
 let store: Map<string, string>;
 const scorable = allQuestions.filter((q) => isQuestionScorable(q));
 const ids = (n: number) => scorable.slice(0, n).map((q) => q.id);
-const wrongAnswerOf = (q: QuizQuestion) => q.options.find((o) => o.key !== q.answer)!.key;
+const wrongAnswerOf = (q: QuizQuestion) => q.options.find((o) => !isAccepted(q, o.key))!.key;
 
 const put = (stars: string[], wrong: Record<string, { streak: number; last: number }> = {}) =>
   store.set(
@@ -81,7 +82,7 @@ function answerAll(result: ReturnType<typeof start>['result'], plan: Array<'righ
     const q = result.current.currentQuestion!;
     if (p) {
       act(() => {
-        result.current.submitAnswer(p === 'right' ? q.answer : wrongAnswerOf(q));
+        result.current.submitAnswer(p === 'right' ? acceptedKeys(q)[0] : wrongAnswerOf(q));
       });
     }
     if (i < plan.length - 1) {
@@ -128,7 +129,7 @@ describe('finishQuiz 記錄作答', () => {
       result.current.submitAnswer(wrongAnswerOf(q));
     });
     act(() => {
-      result.current.submitAnswer(q.answer);
+      result.current.submitAnswer(acceptedKeys(q)[0]);
     });
     act(() => {
       result.current.finishQuiz();
@@ -452,7 +453,7 @@ describe('清單在開始時定下來', () => {
     expect(result.current.questions.map((q) => q.id)).toEqual(before);
     expect(result.current.currentQuestion?.id).toBe(middle);
     act(() => {
-      result.current.submitAnswer(result.current.currentQuestion!.answer);
+      result.current.submitAnswer(acceptedKeys(result.current.currentQuestion!)[0]);
     });
     let finished: ReturnType<typeof result.current.finishQuiz> = null;
     act(() => {
@@ -467,7 +468,7 @@ describe('清單在開始時定下來', () => {
     const first = await drill(config('review:starred'));
     const before = first.result.current.questions.map((q) => q.id);
     act(() => {
-      first.result.current.submitAnswer(first.result.current.currentQuestion!.answer);
+      first.result.current.submitAnswer(acceptedKeys(first.result.current.currentQuestion!)[0]);
     });
     act(() => {
       first.result.current.nextQuestion();

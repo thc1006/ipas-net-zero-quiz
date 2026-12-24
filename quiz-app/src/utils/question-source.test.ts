@@ -183,7 +183,8 @@ describe('抽題範圍 sourceCandidates', () => {
     id,
     officialExam: { ...q.officialExam!, session: '999-01' },
   });
-  const unanswered = (q: QuizQuestion, id: string): QuizQuestion => ({ ...q, id, answer: null, hasAnswer: false });
+  const unanswered = (q: QuizQuestion, id: string): QuizQuestion =>
+    ({ ...q, id, answer: null, acceptedAnswers: undefined, hasAnswer: false });
 
   it('匯入順序亂、跨場重複、無答案題：照原卷順序，重複的留最早那一場，無答案題不出', () => {
     // 同一題在較晚的一場又出一次（內容相同、場次不同）

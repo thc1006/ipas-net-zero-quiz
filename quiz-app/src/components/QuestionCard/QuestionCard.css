@@ -284,6 +284,20 @@
   font-size: 24px;
 }
 
+/* 任一個都給分：另一個給分選項的小字，與選項下方的說明 */
+.option-tag {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-success-fg);
+}
+
+.any-of-notice {
+  margin: var(--spacing-sm) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
 /* 無答案提示 */
 .no-answer-notice {
   display: flex;

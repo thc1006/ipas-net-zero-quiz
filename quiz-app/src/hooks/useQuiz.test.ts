@@ -7,6 +7,7 @@ import { allQuestions } from '../data/questions';
 import dataset from '../data/integrated_dataset.json';
 import { __setPracticePoolForTesting } from '../utils/practice-pool';
 import { buildFixturePool } from '../utils/__fixtures__/practice-pool-fixture';
+import { acceptedKeys, recordedKey } from '../utils/answer-key';
 
 describe('useQuiz Hook', () => {
   beforeEach(() => {
@@ -182,7 +183,7 @@ describe('useQuiz Hook', () => {
 
       // 回第 1 題，改答正解
       act(() => { result.current.goToQuestion(0); });
-      const correctAnswer = result.current.currentQuestion?.answer;
+      const correctAnswer = acceptedKeys(result.current.currentQuestion!)[0];
       if (correctAnswer == null) return; // 該題無答案則略過此 assertion
       act(() => { result.current.submitAnswer(correctAnswer); });
 
@@ -576,8 +577,8 @@ describe('useQuiz Hook', () => {
             answers: [
               {
                 questionId: oldId,
-                selectedAnswer: current.answer,
-                correctAnswer: current.answer,
+                selectedAnswer: acceptedKeys(current)[0],
+                ...recordedKey(current),
                 isCorrect: true,
                 timeSpent: 1,
                 timestamp: 1,
@@ -596,7 +597,7 @@ describe('useQuiz Hook', () => {
       });
 
       expect(result.current.currentQuestion?.id).toBe(current.id);
-      expect(result.current.currentAnswer?.selectedAnswer).toBe(current.answer);
+      expect(result.current.currentAnswer?.selectedAnswer).toBe(acceptedKeys(current)[0]);
       expect(result.current.progress.answered).toBe(1);
     });
 
@@ -652,7 +653,7 @@ describe('useQuiz Hook', () => {
       expect(result.current.questions[0].explanation).toBe('fixture explanation');
       expect(result.current.questions[0].subject).toBe('考科1');
       // 計分相關欄位不得被動到（動了會與 answers 記錄的 correctAnswer 分裂）
-      expect(result.current.questions[0].answer).toBe('A');
+      expect(acceptedKeys(result.current.questions[0])).toEqual(['A']);
       expect(result.current.questions[0].stem).toBe(staleQuestion.stem);
       __setPracticePoolForTesting(null);
     });
@@ -781,7 +782,7 @@ describe('useQuiz Hook', () => {
       });
 
       const q1 = result.current.currentQuestion;
-      act(() => { result.current.submitAnswer(q1?.answer ?? 'Z'); });
+      act(() => { result.current.submitAnswer((q1 && acceptedKeys(q1)[0]) ?? 'Z'); });
       act(() => { result.current.nextQuestion(); });
       const q2 = result.current.currentQuestion;
       act(() => { result.current.submitAnswer('Z'); }); // 故意錯
@@ -789,12 +790,12 @@ describe('useQuiz Hook', () => {
 
       const stats = readStats();
       // q1 答對：attempts=1, correct=1（僅當該題有標準答案）
-      if (q1?.answer != null) {
+      if (q1 && acceptedKeys(q1).length > 0) {
         expect(stats[q1.id]?.attempts).toBe(1);
         expect(stats[q1.id]?.correct).toBe(1);
       }
       // q2 答錯：attempts=1, correct=0（僅當該題有標準答案）
-      if (q2?.answer != null) {
+      if (q2 && acceptedKeys(q2).length > 0) {
         expect(stats[q2.id]?.attempts).toBe(1);
         expect(stats[q2.id]?.correct).toBe(0);
       }
@@ -808,7 +809,7 @@ describe('useQuiz Hook', () => {
 
       const q1 = result.current.currentQuestion;
       // 只答 q1，q2 q3 跳過
-      act(() => { result.current.submitAnswer(q1?.answer ?? 'Z'); });
+      act(() => { result.current.submitAnswer((q1 && acceptedKeys(q1)[0]) ?? 'Z'); });
       act(() => { result.current.finishQuiz(); });
 
       const stats = readStats();
@@ -823,12 +824,12 @@ describe('useQuiz Hook', () => {
         result.current.startQuiz({ ...defaultConfig, questionCount: 3, shuffleQuestions: false });
       });
       const q1 = result.current.currentQuestion;
-      if (q1?.answer == null) return; // 該題無標準答案則略過
+      if (!q1 || acceptedKeys(q1).length === 0) return; // 該題無標準答案則略過
 
       // 同題答 3 次（最後留 q1.answer）
       act(() => { result.current.submitAnswer('Z'); });
       act(() => { result.current.submitAnswer('Y'); });
-      act(() => { result.current.submitAnswer(q1.answer!); });
+      act(() => { result.current.submitAnswer(acceptedKeys(q1)[0]); });
       act(() => { result.current.finishQuiz(); });
 
       const stats = readStats();
@@ -844,8 +845,8 @@ describe('useQuiz Hook', () => {
         result.current.startQuiz({ ...defaultConfig, questionCount: 1, shuffleQuestions: false });
       });
       const q1 = result.current.currentQuestion;
-      if (q1?.answer == null) return;
-      act(() => { result.current.submitAnswer(q1.answer!); });
+      if (!q1 || acceptedKeys(q1).length === 0) return;
+      act(() => { result.current.submitAnswer(acceptedKeys(q1)[0]); });
       act(() => { result.current.finishQuiz(); });
 
       // 第二輪同題（shuffleQuestions=false 順序穩定）
@@ -866,7 +867,7 @@ describe('useQuiz Hook', () => {
         result.current.startQuiz({ ...defaultConfig, questionCount: 3, shuffleQuestions: false });
       });
       const q1 = result.current.currentQuestion;
-      act(() => { result.current.submitAnswer(q1?.answer ?? 'Z'); });
+      act(() => { result.current.submitAnswer((q1 && acceptedKeys(q1)[0]) ?? 'Z'); });
       act(() => { result.current.resetQuiz(); });
 
       expect(window.localStorage.getItem(STATS_KEY)).toBeNull();
@@ -878,7 +879,7 @@ describe('useQuiz Hook', () => {
         result.current.startQuiz({ ...defaultConfig, questionCount: 3, shuffleQuestions: false });
       });
       const q1 = result.current.currentQuestion;
-      act(() => { result.current.submitAnswer(q1?.answer ?? 'Z'); });
+      act(() => { result.current.submitAnswer((q1 && acceptedKeys(q1)[0]) ?? 'Z'); });
       act(() => { result.current.softReset(); });
 
       expect(window.localStorage.getItem(STATS_KEY)).toBeNull();
