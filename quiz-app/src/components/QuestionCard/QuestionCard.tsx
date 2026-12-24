@@ -431,10 +431,11 @@ function OptionButton({
         ) : (
           option.text
         )}
+        {/* 接在文字後面跟著換行，不另外占一欄：窄畫面加大字級時，並排會把選項文字擠成一行幾個字 */}
+        {tag && <span className="option-tag">{tag}</span>}
       </span>
       {/* 選了、還沒揭曉：實心圓點，不只靠顏色（#148）。radio 本身已是 checked，報讀不必再念一次 */}
       {status === 'selected' && <span className="option-selected-mark" aria-hidden="true" />}
-      {tag && <span className="option-tag">{tag}</span>}
       {status === 'correct' && (
         <span className="option-icon material-icons" aria-label={correctLabel}>
           check_circle

@@ -62,7 +62,7 @@ ISO_14068_1 = ('https://cdn.standards.iteh.ai/samples/43279/f96cbc67a5c04d67bdda
 # 《巴黎協定》：UNFCCC 出版本的第 6 條第 1 至 3 項；第 4 項起引聯合國條約庫的經認證副本（寄存機關；掃描檔，
 # 內文辨識正確，條標辨識錯，所以引文不含條標）
 UNFCCC_PARIS = 'https://unfccc.int/sites/default/files/resource/parisagreement_publication.pdf'
-PARIS_6_1_TO_3 = ('Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the '
+PARIS_6_1_TO_2 = ('Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the '
                   'implementation of their nationally determined contributions to allow for higher ambition in '
                   'their mitigation and adaptation actions and to promote sustainable development and environmental '
                   'integrity. 2. Parties shall, where engaging on a voluntary basis in cooperative approaches that '
@@ -70,13 +70,14 @@ PARIS_6_1_TO_3 = ('Article 6 1. Parties recognize that some Parties choose to pu
                   'contributions, promote sustainable development and ensure environmental integrity and '
                   'transparency, including in governance, and shall apply robust accounting to ensure, inter alia, '
                   'the avoidance of double counting, consistent with guidance adopted by the Conference of the '
-                  'Parties serving as the meeting of the Parties to this Agreement. 3. The use of internationally '
+                  'Parties serving as the meeting of the Parties to this Agreement.')
+PARIS_6_1_TO_3 = (PARIS_6_1_TO_2 + ' 3. The use of internationally '
                   'transferred mitigation outcomes to achieve nationally determined contributions under this '
                   'Agreement shall be voluntary and authorized by participating Parties.')
 UN_PARIS = 'https://treaties.un.org/doc/Treaties/2016/02/20160215%2006-03%20PM/Ch_XXVII-7-d.pdf'
 EXTRA_EVIDENCE: dict[tuple[str, int], list[dict]] = {
     ('S_IPAS_115_03_L11', 5): [
-        {'url': UNFCCC_PARIS, 'quote': PARIS_6_1_TO_3, 'supports_option': 'D', 'clause': 'Article 6',
+        {'url': UNFCCC_PARIS, 'quote': PARIS_6_1_TO_2, 'supports_option': 'D', 'clause': 'Article 6',
          'note': '《巴黎協定》第 6 條第 2 項是以國際轉讓減緩成果為內容的合作方法；國家自定貢獻是這些途徑要達成的目標，不是途徑本身。'},
         {'url': UN_PARIS,
          'quote': ('A mechanism to contribute to the mitigation of greenhouse gas emissions and support sustainable '
@@ -90,7 +91,7 @@ EXTRA_EVIDENCE: dict[tuple[str, int], list[dict]] = {
          'supports_option': 'D', 'clause': 'Article 6', 'note': '《巴黎協定》第 6 條第 8 項：非市場方法。'},
     ],
     ('S_IPAS_115_03_L11', 6): [
-        {'url': UNFCCC_PARIS, 'quote': PARIS_6_1_TO_3, 'supports_option': 'B', 'clause': 'Article 6',
+        {'url': UNFCCC_PARIS, 'quote': PARIS_6_1_TO_2, 'supports_option': 'B', 'clause': 'Article 6',
          'note': '《巴黎協定》第 6 條第 2 項：用國際轉讓減緩成果達成國家自定貢獻時，要以健全的核算確保避免重複計算。'},
     ],
     ('S_IPAS_115_03_L11', 16): [
@@ -251,11 +252,19 @@ EXTRA_EVIDENCE: dict[tuple[str, int], list[dict]] = {
 # EXTRA_EVIDENCE）裡：build_item 用 tools/explanation_guard.py 核對，匯入時與 Tools CI 都跑，找不到就中止。
 # 解析指涉選項的內容，不寫選項字母（quiz-app 的 explanation-hygiene gate）；引號裡寫法條原文要逐字。
 EXTRA_EXPLANATIONS: dict[tuple[str, int], dict[str, str]] = {
+    ('S_IPAS_115_03_L11', 5): {
+        'text': '《巴黎協定》第六條的三種合作途徑是：締約方使用國際轉讓減緩成果（ITMO）的合作方法；在本協定締約方會議授權與'
+                '指導下設立的減緩機制（即選項中的巴黎協定額度機制）；以及非市場方法。國家自定貢獻（NDC）是締約方要透過這些合作'
+                '達成的目標，本身不是合作途徑。',
+        'why': '畫面的答案依據只顯示第一則引文（第 2 項，內文一再提到國家自定貢獻），單看它看不出另外兩種途徑，也看不出為什麼'
+               '國家自定貢獻不算；解析把三則引文的內容接起來。',
+    },
     ('S_IPAS_115_03_L11', 13): {
         'text': '本題官方公告的參考答案有兩個，對應兩個不正確的敘述。第一，完成碳中和宣告不代表不再有任何溫室氣體排放：依 '
                 'ISO 14068-1，碳足跡先經減量與移除降低，仍大於零的部分再以抵換平衡。第二，ISO 14068-1 適用於組織與產品等主體，'
                 '不擬用於國家、地區、州或城市這類行政區域，所以主體不包含國家與地區。另外，依 3.1.1 的定義，碳中和講的是溫室'
-                '氣體的減量與移除，不限二氧化碳。',
+                '氣體的減量與移除，不限二氧化碳；只寫二氧化碳的那個敘述依此也'
+                '不完整，但不在官方公告的給分答案裡。',
         'why': '答案欄印 B或D，題庫任一個都給分；官方沒有附理由，解析只寫兩則引文撐得住的內容（範圍章節與 3.1.1 定義）。另記兩'
                '點：只寫二氧化碳的那一個敘述，官方沒有給分，但依本標準的定義它也不完整；題幹指名 2023 年版，該版已由 ISO 14068:2026'
                '（2026-09）取代，新版前言寫明 cancels and replaces ISO 14068-1:2023，題幹照官方原文保留。',

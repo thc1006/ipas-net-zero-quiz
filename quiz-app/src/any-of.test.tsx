@@ -11,6 +11,8 @@ import { ResultPage } from './pages/ResultPage';
 import type { AnswerRecord, QuizQuestion, QuizResult, UniqueQuestion } from './types/quiz';
 import { installRealLocalStorage } from './utils/__fixtures__/real-local-storage';
 import { acceptedKeys, formatKeys, recordedKey, runtimeKey, sameKeys } from './utils/answer-key';
+import { loadStats } from './utils/question-stats-storage';
+import { getReviewSnapshot, wrongEntry } from './utils/review-storage';
 import { isQuestionScorable } from './utils/scorable';
 
 const question: QuizQuestion = {
@@ -200,6 +202,21 @@ describe('作答與續作', () => {
     expect(saved.isCorrect).toBe(correct);
     expect(saved).toMatchObject({ acceptedAnswers: ['B', 'D'] });
     expect(saved).not.toHaveProperty('correctAnswer');
+  });
+
+  it.each([
+    ['B', 1, 0],
+    ['D', 1, 0],
+    ['C', 0, 1],
+  ])('選 %s 後結算：答對 %i 題、答錯 %i 題，作答統計與待複習跟著走', (picked, correct, wrong) => {
+    const result = resumeWith([record(picked)]);
+    let final: QuizResult | null = null;
+    act(() => {
+      final = result.current.finishQuiz();
+    });
+    expect(final).toMatchObject({ correctCount: correct, wrongCount: wrong, totalAnswerable: 1, score: correct * 100 });
+    expect(loadStats()[question.id]).toMatchObject({ attempts: 1, correct });
+    expect(Boolean(wrongEntry(getReviewSnapshot(), question.id))).toBe(wrong === 1);
   });
 
   it('存下的紀錄續作時還在；當時只認 B 的舊紀錄丟掉重答', () => {

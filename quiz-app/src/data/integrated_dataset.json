@@ -62850,7 +62850,7 @@
         }
       ],
       "answer": "D",
-      "explanation": null,
+      "explanation": "《巴黎協定》第六條的三種合作途徑是：締約方使用國際轉讓減緩成果（ITMO）的合作方法；在本協定締約方會議授權與指導下設立的減緩機制（即選項中的巴黎協定額度機制）；以及非市場方法。國家自定貢獻（NDC）是締約方要透過這些合作達成的目標，本身不是合作途徑。",
       "source": {
         "source_id": "S_IPAS_115_03_L11",
         "url": "https://www.ipas.org.tw/api/proxy/uploads/certification_resource/ca7c798fe06a4ec8a97d5b72cd741963/115%E5%B9%B4%E7%AC%AC%E4%B8%89%E6%AC%A1%E5%88%9D%E7%B4%9A%E6%B7%A8%E9%9B%B6%E7%A2%B3_%E7%AC%AC%E4%B8%80%E7%A7%91_%E6%B7%A8%E9%9B%B6%E7%A2%B3%E8%A6%8F%E5%8A%83%E7%AE%A1%E7%90%86%E5%9F%BA%E7%A4%8E%E6%A6%82%E8%AB%96_%E5%85%AC%E5%91%8A%E8%A9%A6%E9%A1%8C_20261119101437.pdf",
@@ -62884,7 +62884,7 @@
         "evidence": [
           {
             "url": "https://unfccc.int/sites/default/files/resource/parisagreement_publication.pdf",
-            "quote": "Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the implementation of their nationally determined contributions to allow for higher ambition in their mitigation and adaptation actions and to promote sustainable development and environmental integrity. 2. Parties shall, where engaging on a voluntary basis in cooperative approaches that involve the use of internationally transferred mitigation outcomes towards nationally determined contributions, promote sustainable development and ensure environmental integrity and transparency, including in governance, and shall apply robust accounting to ensure, inter alia, the avoidance of double counting, consistent with guidance adopted by the Conference of the Parties serving as the meeting of the Parties to this Agreement. 3. The use of internationally transferred mitigation outcomes to achieve nationally determined contributions under this Agreement shall be voluntary and authorized by participating Parties.",
+            "quote": "Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the implementation of their nationally determined contributions to allow for higher ambition in their mitigation and adaptation actions and to promote sustainable development and environmental integrity. 2. Parties shall, where engaging on a voluntary basis in cooperative approaches that involve the use of internationally transferred mitigation outcomes towards nationally determined contributions, promote sustainable development and ensure environmental integrity and transparency, including in governance, and shall apply robust accounting to ensure, inter alia, the avoidance of double counting, consistent with guidance adopted by the Conference of the Parties serving as the meeting of the Parties to this Agreement.",
             "supports_option": "D",
             "clause": "Article 6",
             "note": "《巴黎協定》第 6 條第 2 項是以國際轉讓減緩成果為內容的合作方法；國家自定貢獻是這些途徑要達成的目標，不是途徑本身。",
@@ -62913,7 +62913,11 @@
             "note": "115 年第三次公告試題第一科第 5 題：PDF 的答案欄印 D。",
             "generated_by": "tools/import_official_exam.py"
           }
-        ]
+        ],
+        "explanation_source": {
+          "generated_by": "tools/import_official_exam.py",
+          "why": "畫面的答案依據只顯示第一則引文（第 2 項，內文一再提到國家自定貢獻），單看它看不出另外兩種途徑，也看不出為什麼國家自定貢獻不算；解析把三則引文的內容接起來。"
+        }
       }
     },
     {
@@ -62977,7 +62981,7 @@
         "evidence": [
           {
             "url": "https://unfccc.int/sites/default/files/resource/parisagreement_publication.pdf",
-            "quote": "Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the implementation of their nationally determined contributions to allow for higher ambition in their mitigation and adaptation actions and to promote sustainable development and environmental integrity. 2. Parties shall, where engaging on a voluntary basis in cooperative approaches that involve the use of internationally transferred mitigation outcomes towards nationally determined contributions, promote sustainable development and ensure environmental integrity and transparency, including in governance, and shall apply robust accounting to ensure, inter alia, the avoidance of double counting, consistent with guidance adopted by the Conference of the Parties serving as the meeting of the Parties to this Agreement. 3. The use of internationally transferred mitigation outcomes to achieve nationally determined contributions under this Agreement shall be voluntary and authorized by participating Parties.",
+            "quote": "Article 6 1. Parties recognize that some Parties choose to pursue voluntary cooperation in the implementation of their nationally determined contributions to allow for higher ambition in their mitigation and adaptation actions and to promote sustainable development and environmental integrity. 2. Parties shall, where engaging on a voluntary basis in cooperative approaches that involve the use of internationally transferred mitigation outcomes towards nationally determined contributions, promote sustainable development and ensure environmental integrity and transparency, including in governance, and shall apply robust accounting to ensure, inter alia, the avoidance of double counting, consistent with guidance adopted by the Conference of the Parties serving as the meeting of the Parties to this Agreement.",
             "supports_option": "B",
             "clause": "Article 6",
             "note": "《巴黎協定》第 6 條第 2 項：用國際轉讓減緩成果達成國家自定貢獻時，要以健全的核算確保避免重複計算。",
@@ -63432,7 +63436,7 @@
         "B",
         "D"
       ],
-      "explanation": "本題官方公告的參考答案有兩個，對應兩個不正確的敘述。第一，完成碳中和宣告不代表不再有任何溫室氣體排放：依 ISO 14068-1，碳足跡先經減量與移除降低，仍大於零的部分再以抵換平衡。第二，ISO 14068-1 適用於組織與產品等主體，不擬用於國家、地區、州或城市這類行政區域，所以主體不包含國家與地區。另外，依 3.1.1 的定義，碳中和講的是溫室氣體的減量與移除，不限二氧化碳。",
+      "explanation": "本題官方公告的參考答案有兩個，對應兩個不正確的敘述。第一，完成碳中和宣告不代表不再有任何溫室氣體排放：依 ISO 14068-1，碳足跡先經減量與移除降低，仍大於零的部分再以抵換平衡。第二，ISO 14068-1 適用於組織與產品等主體，不擬用於國家、地區、州或城市這類行政區域，所以主體不包含國家與地區。另外，依 3.1.1 的定義，碳中和講的是溫室氣體的減量與移除，不限二氧化碳；只寫二氧化碳的那個敘述依此也不完整，但不在官方公告的給分答案裡。",
       "source": {
         "source_id": "S_IPAS_115_03_L11",
         "url": "https://www.ipas.org.tw/api/proxy/uploads/certification_resource/ca7c798fe06a4ec8a97d5b72cd741963/115%E5%B9%B4%E7%AC%AC%E4%B8%89%E6%AC%A1%E5%88%9D%E7%B4%9A%E6%B7%A8%E9%9B%B6%E7%A2%B3_%E7%AC%AC%E4%B8%80%E7%A7%91_%E6%B7%A8%E9%9B%B6%E7%A2%B3%E8%A6%8F%E5%8A%83%E7%AE%A1%E7%90%86%E5%9F%BA%E7%A4%8E%E6%A6%82%E8%AB%96_%E5%85%AC%E5%91%8A%E8%A9%A6%E9%A1%8C_20261119101437.pdf",

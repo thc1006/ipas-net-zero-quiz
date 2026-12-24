@@ -462,7 +462,7 @@ gh workflow run quarterly-time-sensitive-verify.yml
   「年報準則 §10-4」（該準則沒有這一條）、「IFRS S2 之 Appendix B」（該附錄沒有這個條款）。
   **大方向對，細節捏造。** 放手讓 AI 寫 387 則解析，就是開 387 個捏造條號的機會。
 
-  結果：**沒有解析的題目從 420 降到 317**。其中 17 題是補寫解析之後剩下的（其餘 41 題，
+  結果：**沒有解析的題目從 420 降到 316**。其中 17 題是補寫解析之後剩下的（其餘 41 題，
   要嘛答案是多重正解已排除，要嘛引文釘不住而正在補一手來源）；其餘是之後匯入的官方題目（公告試題與
   參考樣題）：官方只公布答案、沒有解析，大多還沒有寫。官方公告試題的解析只能寫在 `tools/import_official_exam.py` 的
   `EXTRA_EXPLANATIONS`：匯入時與 Tools CI 都用 `tools/explanation_guard.py` 對照該題的題幹、選項與引文核對，Tools CI 也擋
