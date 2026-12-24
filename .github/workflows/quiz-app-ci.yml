@@ -377,10 +377,12 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.build.outputs.playwright-version }}-resolute
       options: --user 1001 --ipc=host
-    # 容器工作的預設 shell 是 sh，改回 runner 上的 bash
+    # 容器工作的預設 shell 是 sh，改回 bash。job 層的 defaults.run 整組蓋掉 workflow 層那一組，
+    # working-directory 要一起寫
     defaults:
       run:
         shell: bash
+        working-directory: quiz-app
     strategy:
       fail-fast: false
       matrix:
