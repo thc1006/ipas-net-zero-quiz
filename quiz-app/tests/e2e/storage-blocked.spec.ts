@@ -34,6 +34,8 @@ async function walkThrough(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('淨零碳');
   await expect(page.getByLabel(`訪客人次：${STUB_VISITOR_COUNT}`)).toBeVisible();
 
+  // 固定出題庫第一題：隨機抽到任一個都給分的那一題時，打勾的選項會有兩個
+  await page.getByLabel('隨機出題順序').uncheck();
   await page.locator('#count').fill('1');
   await page.getByRole('button', { name: /開始測驗/ }).click();
   await page.locator('.option-item').first().click();

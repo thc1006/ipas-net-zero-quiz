@@ -19,6 +19,7 @@ import {
 import { byPaperOrder, officialSessions, sampleEditions } from '../utils/question-source';
 import { contentSignature } from '../utils/question-identity';
 import manifestRaw from './restoration-manifest.json';
+import { acceptedKeys, formatKeys, isAccepted, type AnswerKeyHolder } from '../utils/answer-key';
 
 describe('題庫資料模組', () => {
   describe('stats 統計資料', () => {
@@ -65,7 +66,9 @@ describe('題庫資料模組', () => {
       // 979 → 983：補齊 iPAS 參考樣題（114 年版）的 10 題（#128）。題庫原本有其中 5 題（S1-p01-q004 等，改名為
       // S_IPAS_SAMPLE_114_L11／L12 加題號），另收 4 題；第一科第 2 題就是主庫的 gist[287]，不重複收錄，在它身上標
       // official_sample。
-      expect(stats.total).toBe(983);
+      //
+      // 983 → 1083：匯入 115 年第三次公告試題，兩科各 50 題。第一科第 13 題的答案欄印「B或D」，任一個都給分。
+      expect(stats.total).toBe(1083);
     });
 
     it('考科一和考科二題數加總應等於總題數', () => {
@@ -96,20 +99,12 @@ describe('題庫資料模組', () => {
       expect(sample).toHaveProperty('hasAnswer');
     });
 
-    it('每題應有四個選項', () => {
-      const sampleSize = Math.min(50, allQuestions.length);
-      for (let i = 0; i < sampleSize; i++) {
-        expect(allQuestions[i].options.length).toBe(4);
-      }
-    });
-
-    it('選項 key 應為 A/B/C/D', () => {
-      const sample = allQuestions[0];
-      const keys = sample.options.map((o) => o.key);
-      expect(keys).toContain('A');
-      expect(keys).toContain('B');
-      expect(keys).toContain('C');
-      expect(keys).toContain('D');
+    // 逐題檢查整個主題庫：只看前幾題或抽樣的話，後面的題目掉了一個選項不會有人知道
+    it('每一題都是四個選項 A、B、C、D', () => {
+      const wrong = allQuestions
+        .filter((q) => q.options.map((o) => o.key).join('') !== 'ABCD')
+        .map((q) => q.id);
+      expect(wrong).toEqual([]);
     });
   });
 
@@ -146,9 +141,9 @@ describe('題庫資料模組', () => {
       // 產生的，資料剛改完但還沒重跑時它是舊的 —— 拿它當基準會讓這條測試在
       // 「你只是還沒 sync」的時候紅，訊息卻在講可計分數，把人指向錯的地方。
       // meta 與資料的對帳由 dataset-integrity 的 meta.with_answer 那條負責。
-      const answered = allQuestions.filter((q) => q.answer).length;
+      const answered = allQuestions.filter((q) => acceptedKeys(q).length > 0).length;
       const blockedButAnswered = allQuestions.filter(
-        (q) => q.answer && !isQuestionScorable(q)
+        (q) => acceptedKeys(q).length > 0 && !isQuestionScorable(q)
       );
       expect(questionsWithAnswer.length).toBe(answered - blockedButAnswered.length);
       expect(questionsWithAnswer.length).toBeLessThanOrEqual(answered);
@@ -157,7 +152,7 @@ describe('題庫資料模組', () => {
     it('所有有答案的題目 hasAnswer 應為 true', () => {
       questionsWithAnswer.forEach((q) => {
         expect(q.hasAnswer).toBe(true);
-        expect(q.answer).not.toBeNull();
+        expect(acceptedKeys(q)).not.toEqual([]);
       });
     });
   });
@@ -388,11 +383,11 @@ describe('官方題目的答案依據帶出官方答案', () => {
     return `${year} 年第${'一二三四'[Number(round) - 1]}次公告試題第${o.subject === 'L11' ? '一' : '二'}科第 ${o.question_number} 題`;
   };
   const pickedIsFrom = (
-    q: { answer: string | null; metadata?: (typeof dataset.our_unique_items)[number]['metadata'] },
+    q: AnswerKeyHolder & { metadata?: (typeof dataset.our_unique_items)[number]['metadata'] },
     url: string | undefined
   ): boolean => {
     const picked = (q.metadata?.evidence ?? []).find(
-      (e) => e.supports_option === q.answer && (e.quote ?? '').trim().length >= 8
+      (e) => isAccepted(q, e.supports_option) && (e.quote ?? '').trim().length >= 8
     );
     return picked !== undefined && url !== undefined && picked.url === url;
   };
@@ -400,12 +395,12 @@ describe('官方題目的答案依據帶出官方答案', () => {
     pickedIsFrom(q, q.source?.url);
   // 這一題的引文裡有沒有官方 PDF 上的那一題（支持正解、夠長的引文），不管它是不是畫面挑中的那一則
   const carries = (
-    q: { answer: string | null; metadata?: (typeof dataset.our_unique_items)[number]['metadata'] },
+    q: AnswerKeyHolder & { metadata?: (typeof dataset.our_unique_items)[number]['metadata'] },
     url: string | undefined
   ): boolean =>
     url !== undefined &&
     (q.metadata?.evidence ?? []).some(
-      (e) => e.supports_option === q.answer && (e.quote ?? '').trim().length >= 8 && e.url === url
+      (e) => isAccepted(q, e.supports_option) && (e.quote ?? '').trim().length >= 8 && e.url === url
     );
 
   // #148：以前只在畫面挑中的依據就是官方 PDF 那一題時才帶出官方答案。題目另有法條或《巴黎協定》的引文時，
@@ -413,7 +408,7 @@ describe('官方題目的答案依據帶出官方答案', () => {
   it('官方公告試題一律帶出答案欄的選項與題目位置，答案依據是法條或《巴黎協定》時也帶', () => {
     for (const q of official) {
       const expected = carries(raw.get(q.id)!, raw.get(q.id)!.source?.url)
-        ? { kind: 'exam', answer: q.answer, reference: expectedReference(q.officialExam!) }
+        ? { kind: 'exam', answer: formatKeys(q), reference: expectedReference(q.officialExam!) }
         : undefined;
       expect(q.evidence?.official, q.id).toEqual(expected);
     }
@@ -433,7 +428,7 @@ describe('官方題目的答案依據帶出官方答案', () => {
       const expected = carries(raw.get(q.id) ?? rawGist.get(q.id)!, pdf)
         ? {
             kind: 'sample',
-            answer: q.answer,
+            answer: formatKeys(q),
             reference: `參考樣題（${o.edition} 年版）第${o.subject === 'L11' ? '一' : '二'}科第 ${o.question_number} 題`,
           }
         : undefined;
@@ -489,7 +484,7 @@ describe('官方題目的答案依據帶出官方答案', () => {
     };
     const evidence = { quote: '畫面挑中的引文', url: 'https://law.moj.gov.tw/x' };
     expect(withOfficialAnswer(plain, evidence)?.official).toBeUndefined();
-    expect(withOfficialAnswer(q, evidence)?.official?.answer).toBe(q.answer);
+    expect(withOfficialAnswer(q, evidence)?.official?.answer).toBe(formatKeys(q));
   });
 
   it('官方 PDF 那一則不支持正解、或引文太短，就不帶', () => {
@@ -502,12 +497,12 @@ describe('官方題目的答案依據帶出官方答案', () => {
         evidence: q.metadata!.evidence!.map((e) => (e.url === q.source!.url ? { ...e, ...change } : e)),
       },
     });
-    expect(withOfficialAnswer(withOwn({}), evidence)?.official?.answer).toBe(q.answer);
-    const other = ['A', 'B', 'C', 'D'].find((k) => k !== q.answer)!;
+    expect(withOfficialAnswer(withOwn({}), evidence)?.official?.answer).toBe(formatKeys(q));
+    const other = ['A', 'B', 'C', 'D'].find((k) => !isAccepted(q, k))!;
     expect(withOfficialAnswer(withOwn({ supports_option: other }), evidence)?.official).toBeUndefined();
     expect(withOfficialAnswer(withOwn({ quote: '太短' }), evidence)?.official).toBeUndefined();
     // 長度的邊界：8 個字算（與 pickEvidence 同一條），7 個字不算
-    expect(withOfficialAnswer(withOwn({ quote: '一二三四五六七八' }), evidence)?.official?.answer).toBe(q.answer);
+    expect(withOfficialAnswer(withOwn({ quote: '一二三四五六七八' }), evidence)?.official?.answer).toBe(formatKeys(q));
     expect(withOfficialAnswer(withOwn({ quote: '一二三四五六七' }), evidence)?.official).toBeUndefined();
     expect(withOfficialAnswer(q, undefined)).toBeUndefined();
   });
@@ -515,7 +510,7 @@ describe('官方題目的答案依據帶出官方答案', () => {
   // #148 回報的那一題：答案照 PDF 是 B，原本沒有解析、依據只有官方題目本身
   it('115 年第一次第二科第 6 題：有匯入工具寫的解析，答案依據是 GUM 的誤差定義，也寫出官方答案 B', () => {
     const q = getQuestionById('S_IPAS_115_01_L12-q006')!;
-    expect(q.answer).toBe('B');
+    expect(acceptedKeys(q)).toEqual(['B']);
     expect(q.explanation).toMatch(/誤差應予以修正/);
     const metadata = raw.get(q.id)!.metadata as Record<string, unknown>;
     expect(metadata.explanation_source).toMatchObject({ generated_by: 'tools/import_official_exam.py' });
@@ -581,8 +576,8 @@ describe('官方題目的答案依據帶出官方答案', () => {
         evidence: q.metadata!.evidence!.map((e) => (e.url === q.source!.url ? { ...e, url } : e)),
       },
     });
-    expect(withOfficialAnswer(withOwnUrl(encoded), evidence)?.official?.answer).toBe(q.answer);
-    expect(withOfficialAnswer(withOwnUrl('https://www.ipas.org.tw/公告.pdf'), evidence)?.official?.answer).toBe(q.answer);
+    expect(withOfficialAnswer(withOwnUrl(encoded), evidence)?.official?.answer).toBe(formatKeys(q));
+    expect(withOfficialAnswer(withOwnUrl('https://www.ipas.org.tw/公告.pdf'), evidence)?.official?.answer).toBe(formatKeys(q));
     expect(withOfficialAnswer({ ...withOwnUrl(encoded), official_exam: undefined }, evidence)?.official).toBeUndefined();
     expect(withOfficialAnswer(withOwnUrl('https://law.moj.gov.tw/x'), evidence)?.official).toBeUndefined();
   });
@@ -594,7 +589,7 @@ describe('官方題目的答案依據帶出官方答案', () => {
     const exam = { session: '115-01', exam_date: '2026-05-16', subject: 'L11', question_number: 3 };
     expect(withOfficialAnswer({ ...q, official_sample: undefined, official_exam: exam }, evidence)?.official).toEqual({
       kind: 'exam',
-      answer: q.answer,
+      answer: formatKeys(q),
       reference: '115 年第一次公告試題第一科第 3 題',
     });
     expect(withOfficialAnswer({ ...q, official_sample: undefined }, evidence)?.official).toBeUndefined();

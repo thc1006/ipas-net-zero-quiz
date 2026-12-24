@@ -1,10 +1,10 @@
 // QuestionCard 元件 - 顯示單一題目和選項
 import { useCallback, useId, useMemo, useState } from 'react';
 import type { QuizQuestion, QuizOption } from '../../types/quiz';
-import { explainQuestion, type AIResponse } from '../../utils/ai-helper';
 import { AnswerEvidence } from '../AnswerEvidence/AnswerEvidence';
 import { SourceBadge } from '../SourceBadge/SourceBadge';
 import { SourceBanner } from '../SourceBanner/SourceBanner';
+import { explanationAttribution } from '../../utils/explanation-attribution';
 import { prettifySourceUrl } from '../../utils/source-label';
 import { officialExamLabel, officialSampleLabel } from '../../utils/official-exam';
 import { findRedundantPrefix } from '../../utils/option-prefix';
@@ -17,6 +17,7 @@ import { ButtonNotice } from '../ReviewNotice/ReviewNotice';
 import { RemoveFromReview } from '../RemoveFromReview/RemoveFromReview';
 import { revealBelowHeader } from '../../utils/reveal-focus';
 import './QuestionCard.css';
+import { answerLabel, formatKeys, isAccepted, isAnyOf } from '../../utils/answer-key';
 
 export interface QuestionCardProps {
   question: QuizQuestion;
@@ -52,7 +53,6 @@ export function QuestionCard({
   const [movedTo, setMovedTo] = useState<string | null>(null);
   const [keyboardInOptions, setKeyboardInOptions] = useState(false);
   const shownAnswer = selectedAnswer ?? movedTo;
-  const [aiResponse, setAiResponse] = useState<AIResponse | null>(null);
   const sourceLabels = useMemo(
     () =>
       (question.sources ?? []).map((url) => ({ url, label: prettifySourceUrl(url) })),
@@ -69,7 +69,6 @@ export function QuestionCard({
     () => (question.hasAnswer ? allStats[question.id] ?? null : null),
     [question.id, question.hasAnswer, allStats]
   );
-  const [isLoadingAI, setIsLoadingAI] = useState(false);
 
   // 解析的標題本身就是一種背書，所以它要說出**這段字是誰寫的**。
   //
@@ -85,16 +84,7 @@ export function QuestionCard({
   const explanationSource = question.provenance?.source_type;
   const isAiAuthoredExplanation = explanationSource === 'ai_generated';
   const isExternalExplanation = explanationSource === 'external_mock';
-  const explanationLabel = isAiAuthoredExplanation
-    ? 'AI 產題解析'
-    : isExternalExplanation
-      ? '外部模擬題解析'
-      : '題庫解析';
-  const explanationCaveat = isAiAuthoredExplanation
-    ? '未經人工逐題審核'
-    : isExternalExplanation
-      ? '第三方撰寫，非本題庫'
-      : null;
+  const { label: explanationLabel, caveat: explanationCaveat } = explanationAttribution(explanationSource);
 
   const getOptionStatus = useCallback(
     (optionKey: string): 'default' | 'selected' | 'correct' | 'incorrect' => {
@@ -103,16 +93,19 @@ export function QuestionCard({
       }
 
       // 顯示答案模式
-      if (question.answer === optionKey) {
+      if (isAccepted(question, optionKey)) {
         return 'correct';
       }
-      if (selectedAnswer === optionKey && selectedAnswer !== question.answer) {
+      if (selectedAnswer === optionKey) {
         return 'incorrect';
       }
       return 'default';
     },
-    [showAnswer, selectedAnswer, shownAnswer, question.answer]
+    [showAnswer, selectedAnswer, shownAnswer, question]
   );
+  // 任一個都給分的題目：答對時，另一個給分選項標「也給分」
+  const alsoAccepted = (optionKey: string) =>
+    showAnswer && optionKey !== selectedAnswer && isAccepted(question, selectedAnswer) && isAccepted(question, optionKey);
 
   const handleOptionClick = useCallback(
     (optionKey: string) => {
@@ -172,28 +165,6 @@ export function QuestionCard({
     setMovedTo(null);
     setKeyboardInOptions(false);
   }, []);
-
-  // 請求 AI 解釋
-  const handleAskAI = useCallback(async () => {
-    if (isLoadingAI) return;
-
-    setIsLoadingAI(true);
-    setAiResponse(null);
-
-    try {
-      const response = await explainQuestion(question);
-      setAiResponse(response);
-    } catch {
-      setAiResponse({
-        success: false,
-        content: '',
-        confidence: 0,
-        error: '請求失敗，請稍後再試',
-      });
-    } finally {
-      setIsLoadingAI(false);
-    }
-  }, [question, isLoadingAI]);
 
   // 進場只淡入，不用 transform 位移：Firefox 選 scroll anchor 時跳過有 transform 的題卡，選到排在提示下面的導覽列，
   // 一直用到下一次捲動。之後在題卡裡插進提示（星號的提示、存不進去的說明），整頁就往上捲，剛按的星號跑到頁首底下
@@ -306,6 +277,8 @@ export function QuestionCard({
             key={option.key}
             option={option}
             status={getOptionStatus(option.key)}
+            correctLabel={answerLabel(question)}
+            tag={alsoAccepted(option.key) ? '也給分' : null}
             isSelected={shownAnswer === option.key}
             isDisabled={showAnswer}
             commitOnClick={!!onKeyboardAnswered}
@@ -321,8 +294,12 @@ export function QuestionCard({
         <RemoveFromReview
           key={question.id}
           questionId={question.id}
-          answeredCorrectly={selectedAnswer === question.answer}
+          answeredCorrectly={isAccepted(question, selectedAnswer)}
         />
+      )}
+
+      {showAnswer && isAnyOf(question) && (
+        <p className="any-of-notice">本題官方公告的答案是「{formatKeys(question)}」，選任一個都算答對。</p>
       )}
 
       {/* 無答案提示 */}
@@ -334,9 +311,7 @@ export function QuestionCard({
       )}
 
       {/* 題庫解析 —— 人工／來源約束寫成，且通過反捏造閘門。
-          先前完全沒有渲染：918 則解析躺在資料裡，畫面上卻只有一顆「AI 解析」按鈕，
-          等於讓未經審核的生成內容取代已審核的內容。順序固定為
-          答案 → 題庫解析 → 答案依據 → 參考來源 → AI 延伸。 */}
+          順序固定為：答案 → 題庫解析 → 答案依據 → 參考來源。 */}
       {showAnswer && question.explanation && (
         <section
           className={`curated-explanation${
@@ -360,7 +335,7 @@ export function QuestionCard({
         </section>
       )}
 
-      {/* 答案揭曉後才顯示依據與來源；順序：題庫解析 → 答案依據 → 參考來源 → AI 延伸 */}
+      {/* 答案揭曉後才顯示依據與來源；順序：題庫解析 → 答案依據 → 參考來源 */}
       {showAnswer && (
         <>
         <AnswerEvidence evidence={question.evidence} />
@@ -389,58 +364,6 @@ export function QuestionCard({
         )}
         </>
       )}
-
-      {/* AI 解析區 */}
-      {showAnswer && (
-        <div className="ai-section">
-          {!aiResponse && !isLoadingAI && (
-            <button
-              className="btn btn-secondary ai-explain-btn"
-              onClick={handleAskAI}
-              disabled={isLoadingAI}
-            >
-              <span className="material-icons">smart_toy</span>
-              AI 延伸說明（未經人工審核）
-            </button>
-          )}
-
-          {isLoadingAI && (
-            <div className="ai-loading">
-              <span className="material-icons rotating">sync</span>
-              <span>AI 分析中...</span>
-            </div>
-          )}
-
-          {aiResponse && (
-            <div className={`ai-response ${aiResponse.success ? 'success' : 'error'}`}>
-              <div className="ai-response-header">
-                <span className="material-icons">smart_toy</span>
-                <span>AI 解析</span>
-                {/* 先前這裡渲染「信心度 85%」。那個數字來自回覆長度與關鍵詞加總，
-                    與答案正確與否無關 —— 一個憑空生成卻看起來精確的百分比，
-                    比不顯示更糟。改為據實說明這段內容的性質。 */}
-                <span className="confidence-badge">未經人工審核</span>
-              </div>
-              {aiResponse.success ? (
-                <div className="ai-response-content">
-                  {aiResponse.content.split('\n').map((line, i) => (
-                    <p
-                      key={i}
-                      dangerouslySetInnerHTML={{ __html: renderMarkdown(line) }}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="ai-response-error">
-                  <span className="material-icons">error_outline</span>
-                  <span>{aiResponse.error}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-        </div>
-      )}
     </article>
   );
 }
@@ -452,6 +375,10 @@ const noop = () => {};
 interface OptionButtonProps {
   option: QuizOption;
   status: 'default' | 'selected' | 'correct' | 'incorrect';
+  /** 打勾圖示的名稱：正確答案，或任一個都給分時的給分答案 */
+  correctLabel: string;
+  /** 選項後面的小字；沒有就不畫 */
+  tag: string | null;
   isSelected: boolean;
   isDisabled: boolean;
   /** 點了就作答：方向鍵移到的選項已經是 checked，再點不會有 change，要看 click */
@@ -465,6 +392,8 @@ interface OptionButtonProps {
 function OptionButton({
   option,
   status,
+  correctLabel,
+  tag,
   isSelected,
   isDisabled,
   commitOnClick,
@@ -502,11 +431,13 @@ function OptionButton({
         ) : (
           option.text
         )}
+        {/* 接在文字後面跟著換行，不另外占一欄：窄畫面加大字級時，並排會把選項文字擠成一行幾個字 */}
+        {tag && <span className="option-tag">{tag}</span>}
       </span>
       {/* 選了、還沒揭曉：實心圓點，不只靠顏色（#148）。radio 本身已是 checked，報讀不必再念一次 */}
       {status === 'selected' && <span className="option-selected-mark" aria-hidden="true" />}
       {status === 'correct' && (
-        <span className="option-icon material-icons" aria-label="正確答案">
+        <span className="option-icon material-icons" aria-label={correctLabel}>
           check_circle
         </span>
       )}

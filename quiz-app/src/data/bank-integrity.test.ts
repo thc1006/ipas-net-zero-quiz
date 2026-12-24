@@ -26,6 +26,7 @@ interface MainItem {
   stem: string;
   options: Opt[];
   answer?: string | null;
+  accepted_answers?: string[];
   quality_flags?: string[];
   source?: { url?: string };
   metadata?: { sources?: string[] };
@@ -53,6 +54,7 @@ const fromMain = (it: MainItem): IntegrityQuestion => ({
   stem: it.stem,
   options: it.options,
   answer: it.answer,
+  accepted_answers: it.accepted_answers,
   qualityFlags: it.quality_flags ?? [],
   sourceUrls: [it.source?.url, ...(it.metadata?.sources ?? [])].filter(
     (u): u is string => typeof u === 'string'

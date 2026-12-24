@@ -201,7 +201,7 @@ export class Logger {
    * @param context 額外 metadata（user/url/feature flags 等）
    *
    * @example
-   *   logger.error('AI 請求失敗', err);
+   *   logger.error('題庫載入失敗', err);
    *   logger.error('Quiz state lost', err, { quizId: '123', step: 5 });
    *   logger.error('plain message');  // 沒 err 物件
    *

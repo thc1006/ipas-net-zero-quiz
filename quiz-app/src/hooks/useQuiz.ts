@@ -35,6 +35,7 @@ import {
   reportReviewPoolFailure,
   reviewResultsFrom,
 } from '../utils/review-storage';
+import { acceptedKeys, isAccepted, recordedKey, sameKeys } from '../utils/answer-key';
 
 /** 星號題或待複習錯題開始不了，因為名單上的練習池題載不到（主題庫裡的題目又一題都沒有）：不是名單空了 */
 export class ReviewPoolUnavailableError extends Error {
@@ -278,7 +279,7 @@ export function useQuiz() {
       // 目前無產品 UI 消費此欄位（ResultPage 顯示的是整份測驗的 totalTime），僅記錄／統計用途。
       const timeSpent = Date.now() - questionStartTime;
       const isCorrect =
-        question.answer !== null ? selectedAnswer === question.answer : null;
+        acceptedKeys(question).length > 0 ? isAccepted(question, selectedAnswer) : null;
 
       const sourceCategory: AnswerRecord['sourceCategory'] =
         question.sourceType === 'practice_pool'
@@ -288,7 +289,7 @@ export function useQuiz() {
       const record: AnswerRecord = {
         questionId: question.id,
         selectedAnswer,
-        correctAnswer: question.answer,
+        ...recordedKey(question),
         isCorrect,
         timeSpent,
         timestamp: Date.now(),
@@ -363,7 +364,7 @@ export function useQuiz() {
 
     // 計算分數（只計算有答案的題目）
     const answeredWithCorrectAnswer = answers.filter(
-      (a) => a.correctAnswer !== null
+      (a) => acceptedKeys(a).length > 0
     );
     const correctCount = answeredWithCorrectAnswer.filter(
       (a) => a.isCorrect
@@ -393,7 +394,7 @@ export function useQuiz() {
     // 累積每題作答統計（Refs #64）— 跳題（selectedAnswer=null）與
     // 無標準答案題（correctAnswer=null）都不算 attempt
     const statUpdates: AttemptUpdate[] = answers
-      .filter((a) => a.correctAnswer !== null && a.selectedAnswer !== null)
+      .filter((a) => acceptedKeys(a).length > 0 && a.selectedAnswer !== null)
       .map((a) => ({
         id: a.questionId,
         isCorrect: a.isCorrect === true,
@@ -506,7 +507,7 @@ export function useQuiz() {
     const answerById = new Map(resumable.map((q) => [q.id, q]));
     const reconciledAnswers = s.answers.filter((a) => {
       const q = answerById.get(a.questionId);
-      return !!q && a.correctAnswer === q.answer;
+      return !!q && sameKeys(a, q);
     });
 
     const nothingDropped =

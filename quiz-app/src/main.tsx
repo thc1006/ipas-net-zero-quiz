@@ -25,7 +25,7 @@ if (import.meta.env.DEV) {
   void import('./data/practice_pool.json').then((m) => {
     assertPracticePoolValid(m.default);
   });
-  void import('./data/integrated_dataset.json').then((m) => {
+  void import('virtual:main-bank').then((m) => {
     assertMainBankValid(m.default);
   });
 }

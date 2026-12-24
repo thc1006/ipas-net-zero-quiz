@@ -59,6 +59,33 @@ describe('schema 與現行資料', () => {
   });
 });
 
+// 逐字比對擋不住抓太多：整頁抓進來的文字每個字都在頁面上。有一則引文曾是七萬多字的準則網頁，
+// 整段跟著練習池的檔案公開下載。上限寫在兩份 schema 與兩支 validator，這裡確認三個放引文的地方、兩邊都擋得到
+describe('引文不能整段整頁抓進來', () => {
+  type Holder = { evidence?: { quote: string }[] };
+  type Item = { metadata?: Holder; provenance?: Holder };
+
+  it.each([
+    ['練習池', pool, validatePoolSchema, validatePracticePool, 'items', 'provenance'],
+    ['主題庫 gist_items', dataset, validateMainSchema, validateMainBank, 'gist_items', 'metadata'],
+    ['主題庫 our_unique_items', dataset, validateMainSchema, validateMainBank, 'our_unique_items', 'metadata'],
+  ] as const)('%s：1200 字放行，1201 字擋下', (_name, source, validate, handWritten, list, holder) => {
+    const doc = clone(source) as unknown as Record<string, Item[]>;
+    const evidence = doc[list].flatMap((item) => item[holder]?.evidence ?? [])[0];
+    expect(evidence, '找不到任何引文 —— 這組案例在空轉').toBeDefined();
+    // 用補充平面的字（UTF-16 占兩個單位）：JSON Schema 數的是碼位，validator 改成數 .length 會在這裡紅
+    evidence.quote = '\u{20000}'.repeat(1200);
+    expect(validate(doc), 'JSON Schema 擋掉了上限以內的引文').toBe(true);
+    expect(handWritten(doc), '手寫 validator 擋掉了上限以內的引文').toEqual([]);
+    evidence.quote = '\u{20000}'.repeat(1201);
+    expect(validate(doc), 'JSON Schema 放行了').toBe(false);
+    expect(validate.errors?.map((e) => e.keyword)).toEqual(['maxLength']);
+    expect(handWritten(doc).map((e) => e.path), '手寫 validator 放行了').toEqual([
+      expect.stringMatching(/\.evidence\[0\]\.quote$/),
+    ]);
+  });
+});
+
 describe('schema 的列舉值必須與 TypeScript 常數完全相同', () => {
   const defOf = (s: unknown, name: string): string[] =>
     ((s as { $defs: Record<string, { enum?: string[] }> }).$defs[name].enum ?? []);
@@ -182,6 +209,41 @@ describe('同一批壞資料，schema 與手寫 validator 必須都拒收', () =
       path: `our_unique_items[${index}].official_exam`,
       message: 'must be object',
     });
+  });
+
+  // 任一個都給分（accepted_answers）：有它就沒有 answer，而且只用於官方公告試題
+  type Doc = { gist_items: Record<string, unknown>[]; our_unique_items: Record<string, unknown>[] };
+  const anyOfDoc = (): { doc: Doc; item: Record<string, unknown> } => {
+    const doc = clone(dataset) as unknown as Doc;
+    const item = doc.our_unique_items.find((i) => i.official_exam)!;
+    expect(item, '題庫裡沒有任何官方公告試題 —— 這組案例在空轉').toBeDefined();
+    delete item.answer;
+    item.accepted_answers = ['B', 'D'];
+    return { doc, item };
+  };
+
+  it('主題庫：官方公告試題用 accepted_answers 取代 answer —— 兩邊都要放行', () => {
+    const { doc } = anyOfDoc();
+    expect(validateMainSchema(doc), JSON.stringify(validateMainSchema.errors)).toBe(true);
+    expect(validateMainBank(doc)).toEqual([]);
+  });
+
+  const anyOfBreakages: ReadonlyArray<readonly [string, (item: Record<string, unknown>, doc: Doc) => void]> = [
+    ['同時有 answer', (item) => { item.answer = 'B'; }],
+    ['兩個都沒有', (item) => { delete item.accepted_answers; }],
+    ['只有一個選項', (item) => { item.accepted_answers = ['B']; }],
+    ['選項重複', (item) => { item.accepted_answers = ['B', 'B']; }],
+    ['有 A–D 以外的字', (item) => { item.accepted_answers = ['B', 'E']; }],
+    ['是字串不是清單', (item) => { item.accepted_answers = 'B或D'; }],
+    ['不是官方公告試題', (item) => { delete item.official_exam; }],
+    ['gist 題也帶它', (_item, doc) => { doc.gist_items[0].accepted_answers = ['B', 'D']; }],
+  ];
+
+  it.each(anyOfBreakages)('主題庫：accepted_answers %s —— 兩邊都要擋', (what, mutate) => {
+    const { doc, item } = anyOfDoc();
+    mutate(item, doc);
+    expect(validateMainSchema(doc), `${what}：JSON Schema 放行了`).toBe(false);
+    expect(validateMainBank(doc).length, `${what}：手寫 validator 放行了`).toBeGreaterThan(0);
   });
 
   // 參考樣題的出處（official_sample）：匯入的題目在 our_unique_items，主庫配對的那一題在 gist_items，兩處都要擋

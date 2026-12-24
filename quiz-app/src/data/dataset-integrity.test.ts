@@ -20,6 +20,7 @@ import {
 } from '../utils/quality-flags';
 import { hasPrimarySource } from '../utils/source-authority';
 import { contentSignature, normalizeText } from '../utils/question-identity';
+import { acceptedKeys, formatKeys, isAccepted } from '../utils/answer-key';
 
 interface Opt {
   key: string;
@@ -31,6 +32,7 @@ interface Item {
   stem: string;
   options: Opt[];
   answer?: string | null;
+  accepted_answers?: string[];
   explanation?: string | null;
   exam_subject?: string;
   quality_flags?: string[];
@@ -84,10 +86,10 @@ function duplicateOptions(items: Item[]): string[] {
 /** 同一考科、同一個題幹，正解的文字卻不同（allowed 是登記過、看過的組合）。 */
 function unreviewedAnswerConflicts(items: Item[], allowed: ReadonlySet<string>): string[] {
   const answerText = (it: Item) =>
-    normalizeText(it.options.find((o) => o.key === it.answer)?.text ?? '');
+    normalizeText(it.options.filter((o) => isAccepted(it, o.key)).map((o) => o.text).join('／'));
   // 只看「有答案」的題目：刻意排除計分的（answer=null + ambiguous）不列入
   const byStem = new Map<string, Item[]>();
-  for (const it of items.filter((i) => i.answer != null)) {
+  for (const it of items.filter((i) => acceptedKeys(i).length > 0)) {
     const k = `${it.exam_subject}||${normalizeText(it.stem)}`;
     byStem.set(k, [...(byStem.get(k) ?? []), it]);
   }
@@ -223,17 +225,17 @@ describe('evidence.supports_option 必須真的指向本題的答案', () => {
     const bad = ALL.filter((it) => {
       const s = evOf(it)?.supports_option;
       if (s === undefined || OVERRIDDEN.has(who(it))) return false;
-      return s !== it.answer;
+      return !acceptedKeys(it).includes(s);
     }).map(
       (it) =>
-        `${who(it)}: 引文標 ${evOf(it)?.supports_option}，但答案是 ${it.answer}。` +
+        `${who(it)}: 引文標 ${evOf(it)?.supports_option}，但答案是 ${formatKeys(it)}。` +
         `先讀那筆引文 —— **不要改 answer 去遷就標籤**（過去 5 次不一致，5 次都是標籤錯）`
     );
     expect(bad).toEqual([]);
   });
 
   it('答案為 null（多重正解）的題目不該有 supports_option —— 沒有答案可以「支持」', () => {
-    const bad = ALL.filter((it) => !it.answer && evOf(it)?.supports_option !== undefined).map(who);
+    const bad = ALL.filter((it) => acceptedKeys(it).length === 0 && evOf(it)?.supports_option !== undefined).map(who);
     expect(bad).toEqual([]);
   });
 
@@ -318,8 +320,8 @@ describe('題庫結構完整性', () => {
   });
 
   it('answer 必須是選項 key 之一', () => {
-    const bad = ALL.filter((it) => it.answer && !it.options.some((o) => o.key === it.answer)).map(
-      (it) => `${who(it)}: answer=${it.answer}`
+    const bad = ALL.filter((it) => !acceptedKeys(it).every((k) => it.options.some((o) => o.key === k))).map(
+      (it) => `${who(it)}: answer=${formatKeys(it)}`
     );
     expect(bad).toEqual([]);
   });
@@ -360,7 +362,7 @@ describe('題庫結構完整性', () => {
     expect(DS.meta.total_questions).toBe(ALL.length);
     expect(DS.meta.gist_questions).toBe(DS.gist_items.length);
     expect(DS.meta.our_unique_questions).toBe(DS.our_unique_items.length);
-    expect(DS.meta.with_answer).toBe(ALL.filter((it) => it.answer).length);
+    expect(DS.meta.with_answer).toBe(ALL.filter((it) => acceptedKeys(it).length > 0).length);
   });
 
   // meta 不得對「查證範圍」說謊。
@@ -980,14 +982,15 @@ describe('解析（explanation）的品質', () => {
   it('解析點名的答案字母，必須與實際答案一致', () => {
     const bad: string[] = [];
     for (const it of withExp) {
-      if (!it.answer) continue;
+      const keys = acceptedKeys(it);
+      if (keys.length === 0) continue;
       const named = new Set(
         [...it.explanation!.matchAll(/(?:答案\s*[為是:：]?\s*|正解\s*[為是:：]?\s*|故\s*選\s*|應選\s*)\(?([A-D])\)?(?![\w])/g)].map(
           (m) => m[1]
         )
       );
-      if (named.size > 0 && !(named.size === 1 && named.has(it.answer))) {
-        bad.push(`${who(it)}: 答案是 ${it.answer}，解析卻說 ${[...named].join('/')}`);
+      if ([...named].some((k) => !keys.includes(k))) {
+        bad.push(`${who(it)}: 答案是 ${formatKeys(it)}，解析卻說 ${[...named].join('/')}`);
       }
     }
     expect(bad, '解析與答案互相矛盾').toEqual([]);

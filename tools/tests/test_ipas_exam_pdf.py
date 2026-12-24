@@ -35,7 +35,8 @@ from ipas_exam_pdf import (C_SPACE, COMMENT, DEFINITION, FILLER, HEX_STRING, LIN
                            _odd_character, _on_watermark, _origin, _overlaps, _page_list_problem, _resources,
                            _listed, _poppler_rebuild, _same_glyph, _shades, _skewed, _syntax_problem, _table_trailer,
                            _text_profile, _unextracted_glyph, _unextracted_image, _visible_glyphs, _watermark_problem,
-                           extract, header, inline_subscripts, join_lines, parse_rows, text_lines)
+                           answer_keys, extract, header, inline_subscripts, join_lines, parse_rows,
+                           text_lines)
 
 
 def _header(page=1):
@@ -198,6 +199,18 @@ def test_parenthesised_letters_inside_a_stem_are_not_options():
 def test_anything_unexpected_stops_the_extraction(rows, message):
     with pytest.raises(ValueError, match=message):
         parse_rows(rows)
+
+
+def test_an_answer_cell_naming_two_options_is_kept_as_printed():
+    # 115 年第三次第一科第 13 題的答案欄印「B或D」：兩個都給分。照印的記下，拆開是匯入工具的事
+    assert parse_rows([HEADER, _q(1, 'B或D', '題幹？', *_four_options(1))])[0]['answer'] == 'B或D'
+    assert (answer_keys('B或D'), answer_keys('C')) == (['B', 'D'], ['C'])
+
+
+@pytest.mark.parametrize('cell', ['D或B', 'B或B', 'B或E', 'B或C或D', 'BD', 'B/D', 'B、D', 'B,D', 'B 或 D', '或D', 'B或'])
+def test_any_other_way_of_writing_several_answers_stops_the_extraction(cell):
+    with pytest.raises(ValueError, match='第 1 頁第 1 題：答案欄是「'):
+        parse_rows([HEADER, _q(1, cell, '題幹？', *_four_options(1))])
 
 
 # ── 字元 → 行：行內空白、行尾空白、字距門檻、下標 ────────────────────────────────

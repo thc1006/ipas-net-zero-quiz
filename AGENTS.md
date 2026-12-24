@@ -56,6 +56,9 @@ tools/ 頂層新增、移除或改名工具時，同時改 `tools/tests/test_off
   核准後用 `--reassemble`（離線，不讀 PDF）同步，並確認 diff 只有那些欄位。答案相關的欄位不是衍生欄位：它們一變，`--reassemble` 就拒寫（還原題的答案與 PDF 不同
   卻沒有列在 `ANSWER_OVERRIDES`；主庫重複題的答案或來源題與 `DATASET_DUPLICATES` 登記的不同）。
   拒寫、要改工具裡的修正表或配對表（`DATASET_DUPLICATES`）、或來源 PDF 變了（`--emit`）→ 先問（見下方升級規則）。
+- **絕不**在 app 程式 import `integrated_dataset.json`（一律 `virtual:main-bank`），**絕不**調高 `vite.config.ts` 的
+  `CRAWLER_FILE_LIMIT`。出貨的檔案（sourcemap、圖片、字型、影音、PDF 除外）超過這個上限時 build 會擋，要拆檔：
+  Googlebot 只抓前 2 MB。
 
 ## 升級規則
 
@@ -78,6 +81,7 @@ tools/ 頂層新增、移除或改名工具時，同時改 `tools/tests/test_off
 2. 引文放對位置：**主題庫在 `metadata.evidence`，練習池在 `provenance.evidence`。**
    寫任何掃描引文的程式都要同時讀兩處 —— 這個不對稱已讓兩道 gate 只守了一半。
 3. 引文要帶 `supports_option`，且必須等於該題 `answer`，否則 UI 不顯示（fail-closed）。
+   引文只摘支持答案的那幾句，**絕不**貼整段整頁：逐字比對擋不住抓太多；長度上限在兩份 schema 的 `maxLength` 與 `practice-pool-schema.ts` 的 `MAX_QUOTE_LENGTH`，紅了就裁引文，**絕不**調高上限放行。
 4. 解析裡每個條號／標準編號／百分比／年份／數量，都必須能在題幹、選項或引文裡找到。
    驗法：`python -c "import sys;sys.path.insert(0,'tools');from explanation_guard import check;..."`
 5. 解析裡用「」括起來又提到法規的句子會被逐字比對釘選條文。是意譯就**不要加引號**。
@@ -127,6 +131,10 @@ UNFCCC 的條約出版本）CI 不核對原文：要在 `EXTRA_SOURCES` 登記�
 sha256），再跑 `uv run --locked --project tools python tools/import_official_exam.py --verify-extra --cache <快取目錄>`
 （空白不計，引文不能跨頁）。
 
+官方公告任一個選項都給分的題目（PDF 答案欄印「B或D」）：題庫用 `accepted_answers`，**不寫** `answer`。
+程式讀答案一律經 `quiz-app/src/utils/answer-key.ts`（工具端 `ipas_exam_pdf.answer_keys`），**絕不**直接比 `.answer`；
+新的資料檢查要能看到這種題目，不要寫 `it.answer && ...` 把它跳過。
+
 ## 寫 gate 時
 
 - **每一道 gate 都要 mutation 驗證**：故意把資料或程式改壞，它必須轉紅。做不到就是空轉。
@@ -137,6 +145,8 @@ sha256），再跑 `uv run --locked --project tools python tools/import_official
   視窗 641px 時 `(max-width: 640px)` 已經成立。
 - **regex 一律用 `String.raw`**。普通字串與模板字串都會把 `\s` 當 identity escape 變成字面 `s`，
   規則會安靜失效（踩過兩次）。
+- 在 workflow 的 job 層寫 `defaults.run` 時，**要把 `working-directory` 一起寫**：它整組取代 workflow 層的
+  `defaults.run`，不是逐鍵合併。
 - 新增「文件裡的數字」時，**同時**加 gate 與 `tools/sync_derived_counts.py` 的同步規則。
   只有 gate 沒有規則 → 下一個人加題就撞紅燈，而工具會說沒事（實測過）。
   數字在同一個檔出現多次時，規則要用 `'all'` 模式（預設只改第一個 match）。

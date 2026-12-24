@@ -65,6 +65,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import datasetRaw from './integrated_dataset.json';
 import manifestRaw from './restoration-manifest.json';
+import { acceptedKeys } from '../utils/answer-key';
 
 interface Opt {
   key: string;
@@ -75,6 +76,7 @@ interface DsItem {
   stem: string;
   options: Opt[];
   answer?: string | null;
+  accepted_answers?: string[];
   exam_subject?: string;
   source?: { source_id?: string };
 }
@@ -146,6 +148,8 @@ const EXPECTED_SOURCE_COUNT: Record<string, number> = {
   S_IPAS_115_01_L12: 50,
   S_IPAS_115_02_L11: 50,
   S_IPAS_115_02_L12: 50,
+  S_IPAS_115_03_L11: 50,
+  S_IPAS_115_03_L12: 50,
   S_IPAS_SAMPLE_114_L11: 5,
   S_IPAS_SAMPLE_114_L12: 5,
 };
@@ -309,8 +313,10 @@ describe('restoration manifest', () => {
     const bad = RESTORED.filter((it) => {
       const e = BY_ID.get(it.item_id);
       if (!e) return true;
-      if (e.dataset_answer !== it.answer) return true;          // manifest 與 dataset 自己就對不上
-      if (e.answer_key === it.answer) return false;             // 與來源一致 -> 正常
+      // 任一個都給分的題目：dataset_answer 是兩個選項的清單，answer_key 是答案欄照印的「B或D」
+      const expected = it.accepted_answers ?? it.answer;
+      if (JSON.stringify(e.dataset_answer) !== JSON.stringify(expected)) return true; // manifest 與 dataset 自己就對不上
+      if (e.answer_key === acceptedKeys(it).join('或')) return false;             // 與來源一致 -> 正常
       // 與來源不一致 -> 必須有 override，且 override 說的就是現在這個答案
       return !e.answer_override || e.answer_override.corrected_answer !== it.answer;
     }).map(
@@ -354,7 +360,8 @@ describe('restoration manifest', () => {
         (isTable(e.source_id) ? e.column !== null : e.column !== 'left' && e.column !== 'right') ||
         !Number.isInteger(e.source_question_number) ||
         e.source_question_number < 1 ||
-        !/^[A-D]$/.test(e.answer_key) ||
+        // 「B或D」只在那一題的清單正好是這兩個時放行
+        !(/^[A-D]$/.test(e.answer_key) || (Array.isArray(e.dataset_answer) && e.answer_key === e.dataset_answer.join('或'))) ||
         !/^[0-9a-f]{64}$/.test(e.raw_pdf_text_sha256) ||
         !/^[0-9a-f]{64}$/.test(e.canonical_source_text_sha256)
     ).map((e) => e.item_id);

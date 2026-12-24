@@ -146,8 +146,27 @@ export interface OfficialSample {
   question_number: number;
 }
 
+/*
+ * 一題的答案有兩種寫法，二擇一：
+ *   - 單一答案：answer（null 表示沒有標準答案）。
+ *   - 官方公告任一個都給分（iPAS 的答案欄印「B或D」）：給分選項清單，而且沒有 answer。
+ * 刻意不在 answer 旁邊多加一欄：那樣的話，漏改的地方會安靜地只認其中一個。現在直接取用 answer
+ * 的程式編譯不過。讀答案一律經 utils/answer-key.ts。
+ */
+export type RawAnswerKey =
+  | { answer: string | null; accepted_answers?: never }
+  | { accepted_answers: readonly string[] };
+export type RuntimeAnswerKey =
+  | { answer: string | null; acceptedAnswers?: never }
+  | { acceptedAnswers: readonly string[] };
+export type RecordedAnswerKey =
+  | { correctAnswer: string | null; acceptedAnswers?: never }
+  | { acceptedAnswers: readonly string[] };
+
 /** 補充題目格式 */
-export interface UniqueQuestion {
+export type UniqueQuestion = UniqueQuestionBase & RawAnswerKey;
+
+export interface UniqueQuestionBase {
   item_id: string;
   year: number | null;
   year_confidence?: string;
@@ -157,7 +176,6 @@ export interface UniqueQuestion {
   question_type?: string;
   stem: string;
   options: QuizOption[];
-  answer: string | null;
   explanation?: string | null;
   source?: QuizSource;
   alt_sources?: string[];
@@ -176,11 +194,12 @@ export interface UniqueQuestion {
 }
 
 /** 統一的題目格式（用於測驗邏輯） */
-export interface QuizQuestion {
+export type QuizQuestion = QuizQuestionBase & RuntimeAnswerKey;
+
+export interface QuizQuestionBase {
   id: string;
   stem: string;
   options: QuizOption[];
-  answer: string | null;
   /**
    * 未能對應到考科時為 null。
    *
@@ -214,7 +233,7 @@ export interface QuizQuestion {
   officialExam?: OfficialExam;
   /** 參考樣題的出處（版次、科目、題號）；UI 在題卡上標出來 */
   officialSample?: OfficialSample;
-  /** 解析文字（給 AI helper 與 UI 參考），可能為空 */
+  /** 解析文字（UI 顯示用），可能為空 */
   explanation?: string | null;
   /** 練習池題目專屬：UI 用以渲染來源徽章；主題庫題不帶 */
   provenance?: {
@@ -288,10 +307,11 @@ export interface QuizConfig {
 export type AnswerSourceCategory = 'main_bank' | 'external_mock' | 'ai_generated';
 
 /** 答題紀錄 */
-export interface AnswerRecord {
+export type AnswerRecord = AnswerRecordBase & RecordedAnswerKey;
+
+export interface AnswerRecordBase {
   questionId: string;
   selectedAnswer: string | null;
-  correctAnswer: string | null;
   isCorrect: boolean | null;
   timeSpent: number;
   timestamp: number;

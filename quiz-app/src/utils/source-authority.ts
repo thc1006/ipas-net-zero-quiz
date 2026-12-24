@@ -147,6 +147,8 @@ export const SECONDARY: readonly HostRule[] = [
   { host: 'assets.bbhub.io', who: 'Bloomberg CDN —— TCFD 報告的寄存處，非發布機構' },
   { host: 'github.com', who: 'GitHub discussion —— 討論串' },
   { host: 'cna.com.tw', who: '中央社 —— 媒體（用於查證碳交所平台啟用日等有明確日期的事件報導）' },
+  // 標準經銷商放出的 ISO 官方試閱本（前言、範圍、用語定義）：文字是 ISO 的，發布者不是它
+  { host: 'cdn.standards.iteh.ai', who: 'iTeh 標準經銷商 —— ISO 14068-1:2023 官方試閱本' },
   // 百科全書：轉述既有事實、非發布者。用於 COP30 地點等無爭議事實，且官方頁（unfccc.int）
   // 本輪被限流抓不到時的可即時重驗替代來源。
   { host: 'wikipedia.org', who: '維基百科（含各語系子網域）—— 二手彙整，非事實發布者' },

@@ -64,7 +64,12 @@
       "description": "撐住正解的逐字原文。UI 渲染為「答案依據」。",
       "properties": {
         "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
-        "quote": { "type": "string", "minLength": 8 },
+        "quote": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1200,
+          "description": "只摘支持正解的那幾句。整段整頁抓進來的文字逐字比對擋不住（每個字都在頁面上），還會整段跟著題庫檔公開下載。"
+        },
         "supports_option": {
           "type": "string",
           "description": "這則引文支持哪一個選項。必須等於該題 answer，否則 UI 不會顯示（fail-closed，見 questions.ts 的 pickEvidence）。"

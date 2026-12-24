@@ -9,6 +9,7 @@ import datasetRaw from './integrated_dataset.json';
 import manifestRaw from './restoration-manifest.json';
 import poolRaw from './practice_pool.json';
 import type { OfficialExam, UniqueQuestion } from '../types/quiz';
+import { acceptedKeys, sameKeys } from '../utils/answer-key';
 
 const DS = datasetRaw as unknown as {
   our_unique_items: UniqueQuestion[];
@@ -118,14 +119,18 @@ describe('官方公告試題的標記必須對得回 PDF', () => {
     expect(bad).toEqual([]);
   });
 
+  const manifestKey = (value: unknown) =>
+    Array.isArray(value) ? { accepted_answers: value as string[] } : { answer: value as string | null };
+
   it('題號與答案必須等於 PDF：manifest 記的題號、答案欄，而且沒有任何答案更正', () => {
     const bad = OFFICIAL.filter((it) => {
       const e = ENTRY.get(it.item_id);
       return (
         !e ||
         e.source_question_number !== it.official_exam!.question_number ||
-        e.answer_key !== it.answer ||
-        e.dataset_answer !== it.answer ||
+        // 答案欄印「B或D」的題目：manifest 照印的字串記 answer_key，dataset_answer 是兩個選項的清單
+        e.answer_key !== acceptedKeys(it).join('或') ||
+        !sameKeys(manifestKey(e.dataset_answer), it) ||
         e.answer_override !== null
       );
     }).map((it) => it.item_id);
@@ -174,7 +179,8 @@ describe('官方公告試題的標記必須對得回 PDF', () => {
   it('每一題都附上官方 PDF 的引文（工具建的恰好一則），而且它支持的正是官方答案', () => {
     const bad = OFFICIAL.filter((it) => {
       const official = officialEvidence(it);
-      return official.length !== 1 || official[0].supports_option !== it.answer;
+      // 任一個都給分的題目，官方引文標第一個給分選項
+      return official.length !== 1 || official[0].supports_option !== acceptedKeys(it)[0];
     }).map((it) => it.item_id);
     expect(bad).toEqual([]);
   });
@@ -185,7 +191,7 @@ describe('官方公告試題的標記必須對得回 PDF', () => {
     const human = {
       url: base.source!.url,
       quote: '試題參考答案以該次考試公告時之法規內容為準',
-      supports_option: base.answer!,
+      supports_option: acceptedKeys(base)[0],
     };
     const withHuman = { ...base, metadata: { ...base.metadata, evidence: [...evidence, human] } };
     expect(officialEvidence(withHuman)).toEqual(officialEvidence(base));
@@ -206,7 +212,7 @@ describe('官方公告試題的標記必須對得回 PDF', () => {
       return (
         !e ||
         e.quote !== printed(it) ||
-        !e.note?.endsWith(`第 ${n} 題：PDF 的答案欄印 ${it.answer}。`)
+        !e.note?.endsWith(`第 ${n} 題：PDF 的答案欄印 ${acceptedKeys(it).join('或')}。`)
       );
     }).map((it) => it.item_id);
     expect(bad).toEqual([]);

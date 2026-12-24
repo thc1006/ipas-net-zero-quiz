@@ -272,6 +272,8 @@ jobs:
     name: Build & Bundle Size
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      playwright-version: ${{ steps.playwright.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -302,6 +304,13 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # E2E 的容器映像版本跟著鎖檔裝出來的 @playwright/test 走，升級套件時不用另外改
+      - name: Read Playwright version
+        id: playwright
+        run: |
+          version=$(node -p "require('@playwright/test/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build
         run: pnpm build
@@ -358,6 +367,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [lint, test, build]
+    # 瀏覽器與系統套件用 Playwright 的官方映像，不在 runner 上現裝：`playwright install --with-deps` 要用 apt
+    # 下載約 140 MB，平常整步不到一分鐘，鏡像一慢就 20 分鐘裝不完，工作被逾時取消（2026-12-24 一天 5 個）。
+    # 映像版本要和 @playwright/test 一致，由 build 工作讀出來；resolute 是 Ubuntu 26.04，與改用映像前的 runner 相同。
+    # --user 1001 照 Playwright 的 GitHub Actions 範例（runner 擁有工作目錄的使用者）；
+    # --ipc=host 照 Playwright 的 Docker 文件（不加的話 Chromium 可能記憶體不足而當掉）
+    # 和原本的 runner 相比，版面測試的結果不一樣時先看這兩項（2026-12-24 實測）：映像沒有 DejaVu 與 Lato 字型，
+    # 網頁字型沒到時的後備字型可能不同；WebKit 的整頁捲軸 36 次都沒有佔寬度（runner 上有 8 次佔 8px）
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.build.outputs.playwright-version }}-resolute
+      options: --user 1001 --ipc=host
+    # 容器工作的預設 shell 是 sh，改回 bash。job 層的 defaults.run 整組蓋掉 workflow 層那一組，
+    # working-directory 要一起寫
+    defaults:
+      run:
+        shell: bash
+        working-directory: quiz-app
     strategy:
       fail-fast: false
       matrix:
@@ -401,9 +426,6 @@ jobs:
           path: quiz-app/dist/
 
       # chromium 跑全套；firefox + webkit 只跑跨瀏覽器 smoke：Settings（PR #108）、只出官方題目、首頁副標的斷行與星號複習（Discussion #1）
-      - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
-
       - name: Run E2E tests
         run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ matrix.total }}
 

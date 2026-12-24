@@ -14,9 +14,10 @@ import { isQuestionScorable } from '../utils/scorable';
 import { sourceCandidates } from '../utils/question-source';
 
 // 載入原始資料（build 時會被 Vite 處理）
-import rawData from './integrated_dataset.json';
+import rawData from 'virtual:main-bank';
 import { dedupeByContent as sharedDedupe } from '../utils/question-identity';
 import { officialExamReference, officialSampleReference } from '../utils/official-exam';
+import { acceptedKeys, formatKeys, runtimeKey } from '../utils/answer-key';
 
 /** 原始題庫資料 */
 export const dataset: QuizDataset = rawData as QuizDataset;
@@ -82,6 +83,7 @@ function safeEvidenceUrl(raw?: string): string | undefined {
  */
 export function pickEvidence(q: {
   answer?: string | null;
+  accepted_answers?: readonly string[];
   metadata?: {
     evidence?: {
       url?: string;
@@ -91,12 +93,13 @@ export function pickEvidence(q: {
     }[];
   };
 }): { quote: string; url: string; authority?: string } | undefined {
-  if (!q.answer) return undefined;
+  const keys = acceptedKeys(q).filter(Boolean);
+  if (keys.length === 0) return undefined;
   const list = q.metadata?.evidence;
   if (!Array.isArray(list)) return undefined;
 
   for (const e of list) {
-    if (e.supports_option !== q.answer) continue;
+    if (e.supports_option === undefined || !keys.includes(e.supports_option)) continue;
     const quote = (e.quote ?? '').trim();
     if (quote.length < 8) continue;
     const url = safeEvidenceUrl(e.url);
@@ -157,11 +160,13 @@ export function withOfficialAnswer(
   evidence: QuizQuestion['evidence']
 ): QuizQuestion['evidence'] {
   const exam = 'official_exam' in q ? q.official_exam : undefined;
-  if ((!exam && !q.official_sample) || !evidence || !q.answer) return evidence;
+  const keys = acceptedKeys(q).filter(Boolean);
+  if ((!exam && !q.official_sample) || !evidence || keys.length === 0) return evidence;
   const pdf = officialPdfUrl(q);
   const fromPdf = (q.metadata?.evidence ?? []).some(
     (e) =>
-      e.supports_option === q.answer &&
+      e.supports_option !== undefined &&
+      keys.includes(e.supports_option) &&
       (e.quote ?? '').trim().length >= 8 &&
       pdf !== undefined &&
       safeEvidenceUrl(e.url) === pdf
@@ -169,8 +174,8 @@ export function withOfficialAnswer(
   if (!fromPdf) return evidence;
   // 出處寫出場次或版次：115 年第二次匯入之後，結果頁上「第一科第 1 題」就分不出是哪一場
   const official = exam
-    ? { kind: 'exam' as const, answer: q.answer, reference: officialExamReference(exam) }
-    : { kind: 'sample' as const, answer: q.answer, reference: officialSampleReference(q.official_sample!) };
+    ? { kind: 'exam' as const, answer: formatKeys(q), reference: officialExamReference(exam) }
+    : { kind: 'sample' as const, answer: formatKeys(q), reference: officialSampleReference(q.official_sample!) };
   return { ...evidence, official };
 }
 
@@ -182,11 +187,11 @@ function convertUniqueQuestion(q: UniqueQuestion): QuizQuestion {
     id: q.item_id,
     stem: q.stem,
     options: q.options,
-    answer: q.answer,
+    ...runtimeKey(q),
     subject: q.exam_subject,
     sourceType: 'unique',
     year: q.year,
-    hasAnswer: q.answer !== null,
+    hasAnswer: acceptedKeys(q).length > 0,
     // 主題庫 raw data 有 quality_flags，先前沒帶進 runtime ——
     // 於是題目標了 ambiguous 也永遠到不了 isQuestionScorable()。
     qualityFlags: q.quality_flags ?? [],

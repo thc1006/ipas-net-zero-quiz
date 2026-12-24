@@ -2,13 +2,9 @@
 import { useMemo, useCallback, useRef, useState } from 'react';
 import { AnswerEvidence } from '../components/AnswerEvidence/AnswerEvidence';
 import { getQuestionById, getSimilarQuestions } from '../data/questions';
-import {
-  explainQuestionStream,
-  generateSimilarQuestionStream,
-  type AIResponse,
-} from '../utils/ai-helper';
 import { SourceBreakdown } from '../components/SourceBreakdown/SourceBreakdown';
-import type { QuizResult, QuizQuestion } from '../types/quiz';
+import { explanationAttribution } from '../utils/explanation-attribution';
+import type { QuizResult } from '../types/quiz';
 import { BankSimilarQuestionItem } from '../components/BankSimilarQuestionItem/BankSimilarQuestionItem';
 import { StarButton } from '../components/StarButton/StarButton';
 import { ActionNotice, ButtonNotice } from '../components/ReviewNotice/ReviewNotice';
@@ -16,12 +12,12 @@ import { RemoveFromReview } from '../components/RemoveFromReview/RemoveFromRevie
 import { buildFeedbackUrl } from '../utils/feedback-url';
 import { selectWeakQuestions } from '../utils/question-stats-storage';
 import { renderMarkdown } from '../utils/render-markdown';
-import { echoOfOriginal } from '../utils/generated-question';
 import { useAllQuestionStats } from '../hooks/useQuestionStats';
 import { useReview } from '../hooks/useReview';
 import { useKeepHeight } from '../hooks/useKeepHeight';
 import { wrongEntry } from '../utils/review-storage';
 import './ResultPage.css';
+import { answerLabel, formatKeys, isAccepted } from '../utils/answer-key';
 
 const WEAK_MIN_ATTEMPTS = 3;
 const WEAK_MAX_RATE = 0.5;
@@ -39,37 +35,9 @@ interface ResultPageProps {
 // 也避免在 JSX 內寫逸出序列。
 const PARAGRAPH_BREAK = new RegExp(String.fromCharCode(10) + '{2,}');
 
-// AI 生成相似題（#148）：AI 產的題目顯示在原題的錯題卡裡，要讓人看得出是另一道題。說明只講程式知道的事：
-// 這是 AI 寫的另一道題，它附的答案只是它自己的。題幹和原題很像時（utils/generated-question.ts）多一句提醒，
-// 內容照樣顯示；比對只看字面，所以沒有提醒不代表兩題無關。串流結束才比對，提醒不會在串流途中閃現又消失
-const GENERATED_NOTE = '這是 AI 依同一個概念另外寫的題目，它附的答案只適用於這道 AI 題目。';
-const ECHO_NOTE = '這道 AI 題目和上面這一題很像。上面這一題的答案以這張卡上的「正確答案」為準，AI 附的答案可能是錯的。';
-
-function GeneratedLines({ content }: { content: string }) {
-  return (
-    <div className="ai-content generated-content">
-      {content.split('\n').map((line, i) => (
-        <p key={i}>{line}</p>
-      ))}
-    </div>
-  );
-}
-
 export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: ResultPageProps) {
   const { score, correctCount, wrongCount, totalAnswerable, skippedCount, answers, totalTime } =
     result;
-
-  // AI 解析狀態（key 為 questionId）
-  const [aiResponses, setAiResponses] = useState<Record<string, AIResponse>>({});
-  const [loadingAI, setLoadingAI] = useState<Record<string, boolean>>({});
-  // Streaming 暫存內容
-  const [streamingAI, setStreamingAI] = useState<Record<string, string>>({});
-
-  // AI 生成相似題狀態
-  const [generatedQuestions, setGeneratedQuestions] = useState<Record<string, AIResponse>>({});
-  const [loadingGenerate, setLoadingGenerate] = useState<Record<string, boolean>>({});
-  // Streaming 暫存內容
-  const [streamingGenerate, setStreamingGenerate] = useState<Record<string, string>>({});
 
   // 題庫內相似題展開狀態（key 為 questionId）
   const [showBankSimilar, setShowBankSimilar] = useState<Record<string, boolean>>({});
@@ -119,16 +87,6 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
     [sessionQuestions]
   );
 
-  // AI 生成相似題有沒有照抄原題：每一題的結果出來時算一次，不在每次重繪時重算（回覆可能很長，見 generated-question.ts）
-  const echoes = useMemo(() => {
-    const out: Record<string, boolean> = {};
-    for (const [qid, response] of Object.entries(generatedQuestions)) {
-      const stem = lookupQuestion(qid)?.stem;
-      out[qid] = !!(response.success && stem && echoOfOriginal(stem, response.content));
-    }
-    return out;
-  }, [generatedQuestions, lookupQuestion]);
-
   // 累積最常答錯（Refs #64）— pure 篩選/排序在 selectWeakQuestions，
   // 此處只負責 id → 題幹查找（沒查到的多為已被刪除題或 pool 題未載入，selectWeakQuestions 先濾掉，才不會佔名額）
   // 透過 useAllQuestionStats 訂閱跨 tab 變更：別的分頁清除統計時，本頁也即時更新
@@ -142,80 +100,6 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
     });
     return weak.map((w) => ({ ...w, stem: lookupQuestion(w.id)!.stem }));
   }, [allStats]);
-
-  // 請求 AI 解釋特定題目（Streaming）
-  const handleAskAI = useCallback(async (question: QuizQuestion) => {
-    const qid = question.id;
-    if (loadingAI[qid]) return;
-
-    setLoadingAI((prev) => ({ ...prev, [qid]: true }));
-    setStreamingAI((prev) => ({ ...prev, [qid]: '' }));
-
-    try {
-      const response = await explainQuestionStream(question, (content, isDone) => {
-        // 更新 streaming 暫存內容
-        setStreamingAI((prev) => ({ ...prev, [qid]: content }));
-        if (isDone) {
-          // 完成時清除 streaming 狀態
-          setStreamingAI((prev) => {
-            const next = { ...prev };
-            delete next[qid];
-            return next;
-          });
-        }
-      });
-      setAiResponses((prev) => ({ ...prev, [qid]: response }));
-    } catch {
-      setAiResponses((prev) => ({
-        ...prev,
-        [qid]: {
-          success: false,
-          content: '',
-          confidence: 0,
-          error: '請求失敗，請稍後再試',
-        },
-      }));
-    } finally {
-      setLoadingAI((prev) => ({ ...prev, [qid]: false }));
-    }
-  }, [loadingAI]);
-
-  // 請求 AI 生成相似題目（Streaming）
-  const handleGenerateSimilar = useCallback(async (question: QuizQuestion) => {
-    const qid = question.id;
-    if (loadingGenerate[qid]) return;
-
-    setLoadingGenerate((prev) => ({ ...prev, [qid]: true }));
-    setStreamingGenerate((prev) => ({ ...prev, [qid]: '' }));
-
-    try {
-      const response = await generateSimilarQuestionStream(question, (content, isDone) => {
-        // 更新 streaming 暫存內容
-        setStreamingGenerate((prev) => ({ ...prev, [qid]: content }));
-        if (isDone) {
-          // 完成時清除 streaming 狀態
-          setStreamingGenerate((prev) => {
-            const next = { ...prev };
-            delete next[qid];
-            return next;
-          });
-        }
-      });
-      setGeneratedQuestions((prev) => ({ ...prev, [qid]: response }));
-    } catch {
-      setGeneratedQuestions((prev) => ({
-        ...prev,
-        [qid]: {
-          success: false,
-          content: '',
-          confidence: 0,
-          error: '生成失敗，請稍後再試',
-        },
-      }));
-    } finally {
-      setLoadingGenerate((prev) => ({ ...prev, [qid]: false }));
-    }
-  }, [loadingGenerate]);
 
   // 匯出結果為 JSON
   const handleExport = useCallback(() => {
@@ -232,7 +116,7 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
           questionId: a.questionId,
           stem: q?.stem ?? '',
           yourAnswer: a.selectedAnswer,
-          correctAnswer: a.correctAnswer,
+          correctAnswer: formatKeys(a) || null,
         };
       }),
     };
@@ -347,40 +231,13 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
             </p>
           )}
 
-          {/* AI 功能說明與免責聲明 */}
-          <div className="ai-disclaimer">
-            <div className="ai-disclaimer-header">
-              <span className="material-icons">info</span>
-              <span>AI 輔助功能說明</span>
-            </div>
-            <ul className="ai-disclaimer-list">
-              <li>
-                <span className="material-icons sm">login</span>
-                <span>首次使用 AI 功能時，會開啟 Puter 認證頁面，認證完成後分頁會自動關閉。</span>
-              </li>
-              <li>
-                <span className="material-icons sm">warning</span>
-                <span>AI 可能產生錯誤資訊，請務必參考官方教材核實答案。</span>
-              </li>
-              <li>
-                <span className="material-icons sm">security</span>
-                <span>請勿輸入個人機密資料（如身分證字號、密碼等）。</span>
-              </li>
-            </ul>
-          </div>
-
           <div className="wrong-list">
             {wrongAnswers.map((answer, index) => {
               const question = lookupQuestion(answer.questionId);
               if (!question) return null;
 
               const qid = question.id;
-              const aiResponse = aiResponses[qid];
-              const isLoading = loadingAI[qid];
-              const streamingContent = streamingAI[qid];
-              const generatedQ = generatedQuestions[qid];
-              const isGenerating = loadingGenerate[qid];
-              const streamingGenerateContent = streamingGenerate[qid];
+              const attribution = explanationAttribution(question.provenance?.source_type);
 
               return (
                 <article key={answer.questionId} className="wrong-item">
@@ -411,7 +268,7 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                     {/* role="list"：Safari 的 VoiceOver 不把 list-style: none 的 ul 念成清單 */}
                     <ul className="wrong-options" role="list" aria-label="選項">
                       {question.options.map((option) => {
-                        const isCorrectOption = option.key === answer.correctAnswer;
+                        const isCorrectOption = isAccepted(answer, option.key);
                         const isSelected = option.key === answer.selectedAnswer;
                         const status = isCorrectOption ? 'correct' : isSelected ? 'selected' : null;
                         return (
@@ -422,7 +279,7 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                             <span className="wrong-option__key">{option.key}</span>
                             <span className="wrong-option__text">{option.text}</span>
                             {status === 'correct' && (
-                              <span className="material-icons sm text-success" role="img" aria-label="正確答案">
+                              <span className="material-icons sm text-success" role="img" aria-label={answerLabel(answer)}>
                                 check_circle
                               </span>
                             )}
@@ -441,20 +298,23 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                         <strong className="text-error">{answer.selectedAnswer}</strong>
                       </span>
                       <span className="correct-answer">
-                        正確答案：
-                        <strong className="text-success">{answer.correctAnswer}</strong>
+                        {answerLabel(answer)}：
+                        <strong className="text-success">{formatKeys(answer)}</strong>
                       </span>
                     </div>
 
                     <RemoveFromReview questionId={qid} label={`第 ${index + 1} 題移出待複習`} />
 
                     {question.explanation && (
-                      <section className="wrong-explanation" aria-label="題庫解析">
+                      <section className="wrong-explanation" aria-label={attribution.label}>
                         <div className="wrong-explanation__header">
                           <span className="material-icons sm" aria-hidden="true">
                             menu_book
                           </span>
-                          <span>題庫解析</span>
+                          <span>{attribution.label}</span>
+                          {attribution.caveat && (
+                            <span className="wrong-explanation__grade">{attribution.caveat}</span>
+                          )}
                         </div>
                         {question.explanation
                           .split(PARAGRAPH_BREAK)
@@ -471,29 +331,8 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
 
                     <AnswerEvidence evidence={question.evidence} compact />
 
-                    {/* AI 功能區 */}
-                    <div className="wrong-ai-section">
-                      <div className="ai-buttons">
-                        {!aiResponse && !isLoading && (
-                          <button
-                            className="btn-small btn-ai"
-                            onClick={() => handleAskAI(question)}
-                          >
-                            <span className="material-icons sm">smart_toy</span>
-                            AI 解析
-                          </button>
-                        )}
-
-                        {!generatedQ && !isGenerating && (
-                          <button
-                            className="btn-small btn-generate"
-                            onClick={() => handleGenerateSimilar(question)}
-                          >
-                            <span className="material-icons sm">auto_awesome</span>
-                            AI 生成相似題
-                          </button>
-                        )}
-
+                    <div className="wrong-similar-section">
+                      <div className="similar-buttons">
                         <button
                           className="btn-small btn-bank"
                           onClick={() => toggleBankSimilar(qid)}
@@ -502,85 +341,6 @@ export function ResultPage({ result, onGoHome, onRetry, retryNotice = null }: Re
                           {showBankSimilar[qid] ? '收起題庫相似題' : '題庫相似題'}
                         </button>
                       </div>
-
-                      {isLoading && (
-                        <div className="ai-response-inline streaming">
-                          <div className="ai-response-header-inline">
-                            <span className="material-icons sm rotating">sync</span>
-                            <span>AI 分析中...</span>
-                          </div>
-                          {streamingContent && (
-                            <div className="ai-content">
-                              {streamingContent.split('\n').map((line, i) => (
-                                <p key={i}>{line}</p>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {aiResponse && (
-                        <div className={`ai-response-inline ${aiResponse.success ? '' : 'error'}`}>
-                          <div className="ai-response-header-inline">
-                            <span className="material-icons sm">smart_toy</span>
-                            <span>AI 解析</span>
-                            {/* 不再顯示憑空生成的信心度百分比（見 ai-helper 的 AIResponse 註解） */}
-                            <span className="confidence-inline">未經人工審核</span>
-                          </div>
-                          {aiResponse.success ? (
-                            <div className="ai-content">
-                              {aiResponse.content.split('\n').map((line, i) => (
-                                <p key={i}>{line}</p>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="ai-error">
-                              <span className="material-icons sm">error_outline</span>
-                              {aiResponse.error}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {isGenerating && (
-                        <div className="ai-response-inline generated streaming">
-                          <div className="ai-response-header-inline">
-                            <span className="material-icons sm rotating">sync</span>
-                            <span>AI 生成題目中...</span>
-                          </div>
-                          <p className="generated-note">{GENERATED_NOTE}</p>
-                          {streamingGenerateContent && <GeneratedLines content={streamingGenerateContent} />}
-                        </div>
-                      )}
-
-                      {generatedQ && (
-                        <div className={`ai-response-inline generated ${generatedQ.success ? '' : 'error'}`}>
-                          <div className="ai-response-header-inline">
-                            <span className="material-icons sm">auto_awesome</span>
-                            <span>AI 生成的新題目（不是上面這一題）</span>
-                            {/* 先前這裡用 confidence < 0.7 條件式顯示「低信心度」。
-                                那個分數是 estimateConfidence() 依回覆長度與關鍵詞加減出來的，
-                                與答案對不對無關（ai-helper 的 AIResponse 註解已寫明不對使用者
-                                呈現）。條件式顯示更糟：沒出現徽章等於暗示「這題信心高」，
-                                而我們沒有任何依據講這句話。改為與 AI 解析路徑一致的無條件揭露。 */}
-                            <span className="confidence-inline">未經人工審核</span>
-                          </div>
-                          {generatedQ.success ? (
-                            <>
-                              <p className="generated-note">{GENERATED_NOTE}</p>
-                              {echoes[qid] && (
-                                <p className="generated-echo-note">{ECHO_NOTE}</p>
-                              )}
-                              <GeneratedLines content={generatedQ.content} />
-                            </>
-                          ) : (
-                            <div className="ai-error">
-                              <span className="material-icons sm">error_outline</span>
-                              {generatedQ.error}
-                            </div>
-                          )}
-                        </div>
-                      )}
 
                       {/* 題庫內相似題：是另外的題目（#148：舊版緊接在錯題卡的「正確答案：D」下面，
                           讀起來像同一題的答案），所以有自己的標題與框，每一題標「相似題 N」 */}

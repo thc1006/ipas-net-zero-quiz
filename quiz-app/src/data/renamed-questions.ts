@@ -3,7 +3,7 @@
 // 使用者的進度與作答統計存在 localStorage，不會跟著題庫改名。對應表從題庫的 metadata.renamed_from 算出來，
 // 不另外維護。獨立成一個模組：作答統計讀取失敗會清掉資料，而不少測試 mock 掉 data/questions，
 // 放在那裡的話 mock 少一個 export 就會把統計洗掉。
-import rawData from './integrated_dataset.json';
+import rawData from 'virtual:main-bank';
 import type { MainBankItemMetadata, QuizDataset } from '../types/quiz';
 
 const { gist_items, our_unique_items } = rawData as QuizDataset;

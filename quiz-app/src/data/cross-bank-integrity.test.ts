@@ -30,6 +30,7 @@ import {
   isNumericQuestion,
   optionValue,
 } from '../utils/question-identity';
+import { isAccepted } from '../utils/answer-key';
 
 interface Q {
   id?: string;
@@ -38,6 +39,7 @@ interface Q {
   stem: string;
   options: { key: string; text: string }[];
   answer?: string | null;
+  accepted_answers?: string[];
 }
 const ds = datasetRaw as unknown as { gist_items: Q[]; our_unique_items: Q[] };
 const MAIN = [...ds.gist_items, ...ds.our_unique_items];
@@ -230,7 +232,7 @@ describe('練習池：每一道數值題都必須被登記（算術題手算、�
   const answerOf = (id: string) => {
     const q = byId.get(id);
     if (!q) return null;
-    return q.options.find((o) => o.key === q.answer)?.text ?? '(無答案)';
+    return q.options.filter((o) => isAccepted(q, o.key)).map((o) => o.text).join('／') || '(無答案)';
   };
   const norm = (s: string) => s.replace(/[\s,，]/g, '');
 

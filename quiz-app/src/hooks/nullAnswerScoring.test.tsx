@@ -29,6 +29,7 @@ import {
 } from '../utils/__fixtures__/practice-pool-fixture';
 import { loadProgress } from '../utils/quiz-progress-storage';
 import type { QuizConfig, QuizResult } from '../types/quiz';
+import { acceptedKeys, isAccepted, recordedKey } from '../utils/answer-key';
 
 // test-setup 的 localStorage 是純 vi.fn() stub（不真的存），所以 saveProgress→
 // resumeQuiz 無法 round-trip。要測「續作舊進度還原一份含無答案題的 quiz」這條
@@ -217,7 +218,7 @@ describe('無標準答案的題目（answer=null + ambiguous）絕不送到使�
     // 舊紀錄的 correctAnswer 會與現行 question.answer 不符 → 丟棄該筆，讓該題以未作答呈現，
     // 避免「畫面回饋（現行答案）與計分（舊紀錄）分裂」。
     it('保存後標準答案被更正 → 與現行不符的舊紀錄被對帳丟棄，該題回未作答', () => {
-      const staleAnswer = ansBase.answer === 'A' ? 'B' : 'A'; // 保證 !== 現行 answer
+      const staleAnswer = isAccepted(ansBase, 'A') ? 'B' : 'A'; // 保證不是現行的給分選項
       const { result, ok } = resume({
         isActive: true,
         questions: [mkAns('sa-A'), mkAns('sa-B')],
@@ -261,8 +262,8 @@ describe('無標準答案的題目（answer=null + ambiguous）絕不送到使�
         answers: [
           {
             questionId: 'sa-A',
-            selectedAnswer: ansBase.answer,
-            correctAnswer: ansBase.answer, // 與現行一致
+            selectedAnswer: acceptedKeys(ansBase)[0],
+            ...recordedKey(ansBase), // 與現行一致
             isCorrect: true,
             timeSpent: 1,
             timestamp: Date.now(),

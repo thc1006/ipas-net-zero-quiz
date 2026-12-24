@@ -20,13 +20,40 @@ const base64 = pkg.toString('base64');
 const dir = mkdtempSync(join(tmpdir(), 'bundle-contents-'));
 afterAll(() => rmSync(dir, { recursive: true }));
 
-// 題庫那一半的檢查要看到兩份題庫各是一個 JSON.parse 字串，否則每一個案例都會紅在那裡
-const bankModules = Object.fromEntries(
-  ['integrated_dataset.json', 'practice_pool.json'].map((name) => {
-    const id = join(root, 'src/data', name);
-    return [id, { code: `export default JSON.parse(${JSON.stringify(readFileSync(id, 'utf-8'))})` }];
-  })
-);
+// 題庫那一半的檢查要看到練習池是一個 JSON.parse 字串、主題庫的各片接起來等於整份檔案，否則每一個案例都會紅在那裡
+const moduleOf = (value: unknown) => ({ code: `export default JSON.parse(${JSON.stringify(JSON.stringify(value))})` });
+const readData = (name: string) => JSON.parse(readFileSync(join(root, 'src/data', name), 'utf-8'));
+const poolId = join(root, 'src/data/practice_pool.json');
+const rawBankId = join(root, 'src/data/integrated_dataset.json');
+const headId = '\0virtual:main-bank';
+const shardId = (i: number) => `\0virtual:main-bank/${i}`;
+
+const bank = readData('integrated_dataset.json') as { gist_items: unknown[]; our_unique_items: unknown[] };
+const head = { ...bank, gist_items: [], our_unique_items: [] };
+// 切成 count 片（超過 10 片時，照字串排序會把第 10 片排到第 2 片前面）
+function shardsOf(count: number): Record<string, unknown[]>[] {
+  const part = (items: unknown[], i: number) =>
+    items.slice(Math.floor((items.length * i) / count), Math.floor((items.length * (i + 1)) / count));
+  return Array.from({ length: count }, (_, i) => ({
+    gist_items: part(bank.gist_items, i),
+    our_unique_items: part(bank.our_unique_items, i),
+  }));
+}
+
+function modulesWith(shards: unknown[], extra: Record<string, { code: string }> = {}): Record<string, { code: string }> {
+  return {
+    [poolId]: moduleOf(readData('practice_pool.json')),
+    [headId]: moduleOf(head),
+    // 倒著放：真的 build 裡 chunk 的順序不保證照編號，檢查要自己排
+    ...Object.fromEntries(shards.map((shard, i) => [shardId(i), moduleOf(shard)]).reverse()),
+    ...extra,
+  };
+}
+
+const bankModules = modulesWith(shardsOf(3));
+// 組裝好寫到磁碟上的那個 chunk：檢查會另開行程 import 它
+const chunkOf = (value: unknown) => `export default JSON.parse(${JSON.stringify(JSON.stringify(value))})`;
+const bankChunk = chunkOf(bank);
 
 interface Output {
   body?: string | Buffer;
@@ -44,7 +71,8 @@ function run(
   files: Record<string, Output>,
   publicFiles: Record<string, string> = {},
   modules: Record<string, { code: string }> = bankModules,
-  publicLinks: Record<string, string> = {}
+  publicLinks: Record<string, string> = {},
+  shipped: string | null = bankChunk
 ): void {
   const publicDir = mkdtempSync(join(dir, 'public-'));
   for (const [name, body] of Object.entries(publicFiles)) write(publicDir, name, body);
@@ -53,6 +81,10 @@ function run(
     'entry.js': { type: 'chunk', fileName: 'entry.js', moduleIds: [], modules },
   };
   write(dir, 'entry.js', '');
+  if (shipped !== null) {
+    write(dir, 'main-bank.js', shipped);
+    bundle['main-bank.js'] = { type: 'chunk', fileName: 'main-bank.js', moduleIds: [headId], modules: {} };
+  }
   for (const [fileName, { body = '', type = 'asset', moduleIds = [], originalFileNames }] of Object.entries(files)) {
     write(dir, fileName, body);
     bundle[fileName] =
@@ -122,10 +154,53 @@ describe('bundle-contents', () => {
   });
 
   it('題庫不是整份以一個 JSON.parse 字串載入就擋下', () => {
-    const id = join(root, 'src/data/practice_pool.json');
+    const id = poolId;
     const message = /practice_pool\.json 的模組不是/;
     expect(() => run({}, {}, { ...bankModules, [id]: { code: 'export default { items: [] }' } })).toThrow(message);
     expect(() => run({}, {}, { ...bankModules, [id]: { code: `export default JSON.parse('{"items":[]}')` } })).toThrow(message);
+  });
+
+  it('主題庫超過十片時照編號接，不是照字串排序', () => {
+    run({}, {}, modulesWith(shardsOf(12)));
+  });
+
+  // 一案一個測試：每次檢查都讀整份題庫、另開行程，好幾次塞在同一個測試裡，全套平行跑時會超過 5 秒
+  const three = shardsOf(3);
+  const altered = structuredClone(three);
+  ((altered[2].our_unique_items[0] ?? altered[2].gist_items[0]) as { question: string }).question += '。';
+  const reversed = (value: object) => Object.fromEntries(Object.entries(value).reverse());
+  const withHead = (value: unknown) => ({ ...bankModules, [headId]: moduleOf(value) });
+
+  it.each([
+    ['少一片', modulesWith(three.slice(0, 2))],
+    ['片的順序不同', modulesWith([three[1], three[0], three[2]])],
+    ['一題的內容不同', modulesWith(altered)],
+    ['meta 不同', withHead({ ...head, meta: {} })],
+    ['欄位順序不同', withHead(reversed(head))],
+    ['沒有 head', Object.fromEntries(Object.entries(bankModules).filter(([id]) => id !== headId))],
+    ['片不是 JSON.parse', { ...bankModules, [shardId(0)]: { code: `export default ${JSON.stringify(three[0])}` } }],
+  ])('主題庫沒有整份以 JSON.parse 出貨就擋下：%s', (_, modules) => {
+    expect(() => run({}, {}, modules)).toThrow(/integrated_dataset\.json 沒有整份以 JSON\.parse 出貨/);
+  });
+
+  const shorter = { ...bank, our_unique_items: bank.our_unique_items.slice(1), gist_items: bank.gist_items.slice(1) };
+  it.each([
+    ['少題', chunkOf(shorter)],
+    ['欄位順序不同', chunkOf(reversed(bank))],
+    ['meta 不同', chunkOf({ ...bank, meta: {} })],
+    ['匯出不只一個', `${bankChunk};export const extra = 1`],
+    ['找不到 chunk', null],
+  ])('寫出來的主題庫 chunk 匯出的值與檔案不同就擋下：%s', (_, shipped) => {
+    expect(() => run({}, {}, bankModules, {}, shipped)).toThrow(/出貨的主題庫與 src\/data\/integrated_dataset\.json 不同/);
+  });
+
+  it('寫出來的主題庫 chunk 不能單獨 import 就擋下', () => {
+    expect(() => run({}, {}, bankModules, {}, 'document.title; export default 1')).toThrow(/無法單獨 import/);
+  });
+
+  it('主題庫的原始 JSON 模組被打包進去就擋下', () => {
+    const extra = { [rawBankId]: moduleOf(bank) };
+    expect(() => run({}, {}, modulesWith(shardsOf(3), extra))).toThrow(/整份被打包進去了/);
   });
 
   it('.map 不看：sourcesContent 是原始碼，data/app-meta.ts 的註解就寫著這個字', () => {

@@ -2394,6 +2394,15 @@ def rows_of(pdf_path: Path) -> list[Row]:
         return rows
 
 
+# 答案欄：單一字母，或公告兩個選項都給分的「B或D」（115 年第三次第一科第 13 題）。其他寫法一律中止，要有人看過才放行
+ANSWER_CELL = re.compile(r'[A-D](?:或[A-D])?')
+
+
+def answer_keys(printed: str) -> list[str]:
+    """答案欄的字 → 給分的選項。"""
+    return printed.split('或')
+
+
 def parse_rows(rows, figure_questions: frozenset[int] = frozenset()) -> list[dict]:
     """表格的列 → 題目：{number, page, column, answer, stem, options}。
 
@@ -2431,8 +2440,9 @@ def parse_rows(rows, figure_questions: frozenset[int] = frozenset()) -> list[dic
         number, expected = int(m.group(1)), len(questions) + 1
         if number != expected:
             raise ValueError(f'第 {row.page} 頁：題號 {number}，應為 {expected}（題號必須從 1 連續編號）。')
-        if row.answer not in ('A', 'B', 'C', 'D'):
-            raise ValueError(f'第 {row.page} 頁第 {number} 題：答案欄是「{row.answer}」，不是 A–D。')
+        keys = answer_keys(row.answer)
+        if not ANSWER_CELL.fullmatch(row.answer) or keys != sorted(set(keys)):
+            raise ValueError(f'第 {row.page} 頁第 {number} 題：答案欄是「{row.answer}」，不是 A–D，也不是「B或D」這種寫法。')
         questions.append({'number': number, 'page': row.page, 'answer': row.answer,
                           'lines': list(row.lines), 'figures': row.figures})
     if not questions:

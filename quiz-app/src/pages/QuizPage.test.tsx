@@ -122,7 +122,7 @@ describe('QuizPage — abort flow (#71)', () => {
     const radios = screen.getAllByRole('radio');
     radios[0].focus();
     const feedbackAtScroll: (Element | null)[] = [];
-    scrollIntoView.mockImplementation(() => feedbackAtScroll.push(document.querySelector('.ai-section')));
+    scrollIntoView.mockImplementation(() => feedbackAtScroll.push(document.querySelector('.option-item.correct')));
 
     fireEvent.keyDown(radios[0], { key: 'Enter' });
 

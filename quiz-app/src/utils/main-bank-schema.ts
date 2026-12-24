@@ -7,6 +7,7 @@ import type {
   UniqueQuestion,
   ExamSubject,
 } from '../types/quiz';
+import { MAX_QUOTE_LENGTH, oversizedQuotes } from './practice-pool-schema';
 
 /**
  * 考科代碼。**匯出**是刻意的：schemas/main-bank.schema.json 的 $defs/examSubject 必須與它
@@ -18,6 +19,13 @@ export const EXAM_SUBJECTS: ReadonlyArray<ExamSubject> = ['考科1', '考科2'];
 export interface MainBankValidationError {
   path: string;
   message: string;
+}
+
+function checkQuotes(item: Record<string, unknown>, path: string, errs: MainBankValidationError[]): void {
+  const evidence = isObj(item.metadata) ? item.metadata.evidence : undefined;
+  for (const i of oversizedQuotes(evidence)) {
+    errs.push({ path: `${path}.metadata.evidence[${i}].quote`, message: `longer than ${MAX_QUOTE_LENGTH} characters` });
+  }
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -38,6 +46,9 @@ function validateGist(g: unknown, idx: number, errs: MainBankValidationError[]):
   if (!Array.isArray(g.options) || g.options.length === 0) {
     errs.push({ path: `${path}.options`, message: 'must be non-empty array' });
   }
+  if ('accepted_answers' in g) {
+    errs.push({ path: `${path}.accepted_answers`, message: 'only official exam questions may have it' });
+  }
   if (g.answer !== null && typeof g.answer !== 'string') {
     errs.push({ path: `${path}.answer`, message: 'must be string|null' });
   }
@@ -45,6 +56,7 @@ function validateGist(g: unknown, idx: number, errs: MainBankValidationError[]):
     errs.push({ path: `${path}.exam_subject`, message: `must be one of ${EXAM_SUBJECTS.join('|')}` });
   }
   if (g.official_sample !== undefined) validateOfficialSample(g.official_sample, `${path}.official_sample`, errs);
+  checkQuotes(g, path, errs);
 }
 
 // 官方公告試題的出處。與 schemas/main-bank.schema.json#/$defs/officialExam 同一條規則：
@@ -96,6 +108,30 @@ function validateOfficialSample(o: unknown, path: string, errs: MainBankValidati
   }
 }
 
+// 答案二擇一：answer，或官方公告任一個都給分的 accepted_answers（只用於官方公告試題）。
+// 與 schemas/main-bank.schema.json#/$defs/uniqueItem 同一條規則
+function validateUniqueKey(u: Record<string, unknown>, path: string, errs: MainBankValidationError[]): void {
+  const many = u.accepted_answers;
+  if (many === undefined) {
+    if (u.answer !== null && typeof u.answer !== 'string') {
+      errs.push({ path: `${path}.answer`, message: 'must be string|null' });
+    }
+    return;
+  }
+  const keys: unknown[] = Array.isArray(many) ? many : [];
+  if (
+    keys.length < 2 ||
+    new Set(keys).size !== keys.length ||
+    !keys.every((k) => typeof k === 'string' && /^[ABCD]$/.test(k))
+  ) {
+    errs.push({ path: `${path}.accepted_answers`, message: 'must be 2-4 distinct keys from A-D' });
+  }
+  if ('answer' in u) errs.push({ path: `${path}.answer`, message: 'must be absent when accepted_answers is set' });
+  if (u.official_exam === undefined) {
+    errs.push({ path: `${path}.accepted_answers`, message: 'only official exam questions may have it' });
+  }
+}
+
 function validateUnique(u: unknown, idx: number, errs: MainBankValidationError[]): void {
   const path = `our_unique_items[${idx}]`;
   if (!isObj(u)) {
@@ -110,8 +146,10 @@ function validateUnique(u: unknown, idx: number, errs: MainBankValidationError[]
   if (!isExamSubject(u.exam_subject)) {
     errs.push({ path: `${path}.exam_subject`, message: `must be one of ${EXAM_SUBJECTS.join('|')}` });
   }
+  validateUniqueKey(u, path, errs);
   if (u.official_exam !== undefined) validateOfficialExam(u.official_exam, `${path}.official_exam`, errs);
   if (u.official_sample !== undefined) validateOfficialSample(u.official_sample, `${path}.official_sample`, errs);
+  checkQuotes(u, path, errs);
 }
 
 export function validateMainBank(ds: unknown): MainBankValidationError[] {

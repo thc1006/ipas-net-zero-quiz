@@ -153,6 +153,31 @@ SOURCES = {
             15: '計算要用的各交通工具排放係數表以點陣圖呈現：只有文字無法作答，題庫還不支援圖片。',
         },
     },
+    # iPAS 官方公告試題：115 年第三次（考試日期 2026-11-07），官網學習資源頁 2026-11-19 公告。
+    'S_IPAS_115_03_L11': {
+        'url': 'https://www.ipas.org.tw/api/proxy/uploads/certification_resource/ca7c798fe06a4ec8a97d5b72cd741963/115%E5%B9%B4%E7%AC%AC%E4%B8%89%E6%AC%A1%E5%88%9D%E7%B4%9A%E6%B7%A8%E9%9B%B6%E7%A2%B3_%E7%AC%AC%E4%B8%80%E7%A7%91_%E6%B7%A8%E9%9B%B6%E7%A2%B3%E8%A6%8F%E5%8A%83%E7%AE%A1%E7%90%86%E5%9F%BA%E7%A4%8E%E6%A6%82%E8%AB%96_%E5%85%AC%E5%91%8A%E8%A9%A6%E9%A1%8C_20261119101437.pdf',
+        'sha256': '8930bf92bd8c64d994431dc97c0e71dd17e4e8b09e2250d7001943089283584f',
+        'title': '115 年第三次淨零碳規劃管理師-初級能力鑑定【公告試題】第一科：淨零碳規劃管理基礎概論',
+        'exam_subject': '考科1',
+        'layout': 'ipas_exam_table',
+        'kind': 'official_exam',
+        'session': '115-03',
+        'exam_date': '2026-11-07',
+        'published_on': '2026-11-19',
+        'subject': 'L11',
+    },
+    'S_IPAS_115_03_L12': {
+        'url': 'https://www.ipas.org.tw/api/proxy/uploads/certification_resource/ca7c798fe06a4ec8a97d5b72cd741963/115%E5%B9%B4%E7%AC%AC%E4%B8%89%E6%AC%A1%E5%88%9D%E7%B4%9A%E6%B7%A8%E9%9B%B6%E7%A2%B3_%E7%AC%AC%E4%BA%8C%E7%A7%91_%E6%B7%A8%E9%9B%B6%E7%A2%B3%E7%9B%A4%E6%9F%A5%E8%A6%8F%E7%AF%84%E8%88%87%E7%A8%8B%E5%BA%8F%E6%A6%82%E8%A6%81_%E5%85%AC%E5%91%8A%E8%A9%A6%E9%A1%8C_20261119101458.pdf',
+        'sha256': '76cf7be3b011fc3f3f3838fc9b7bdb16542097e3234962adcdb4fc9b5d4e438e',
+        'title': '115 年第三次淨零碳規劃管理師-初級能力鑑定【公告試題】第二科：淨零碳盤查規範與程序概要',
+        'exam_subject': '考科2',
+        'layout': 'ipas_exam_table',
+        'kind': 'official_exam',
+        'session': '115-03',
+        'exam_date': '2026-11-07',
+        'published_on': '2026-11-19',
+        'subject': 'L12',
+    },
     # iPAS 參考樣題（114 年版）：一份 PDF 兩頁，第一頁第一科、第二頁第二科，各 5 題。照公告試題的做法依科目拆成
     # 兩個來源（同一個網址與 sha256）。網址的檔名寫「114年1月版」、時間戳是 2025-12-26；title 照 PDF 第一頁的標題
     # 與那一科的科目那一行寫。
@@ -276,6 +301,27 @@ SOURCE_REVIEWS = {
     },
 }
 
+SOURCE_REVIEWS['S_IPAS_115_03_L11'] = {
+    'status': 'OFFICIAL',
+    'note': (
+        'iPAS 官方公告試題（115 年第三次，考試日期 2026-11-07，官網 2026-11-19 公告），答案取自 PDF 的答案欄。'
+        'PDF 首頁註明「※相關法規可能修訂，試題參考答案以該次考試公告時之法規內容為準。」'
+        '—— 所以每一題都標時效，valid_as_of 為考試日期。第 13 題的答案欄印「B或D」，題庫任一個都給分'
+        '（accepted_answers）。2026-12-24 由 AI 代理用 Firefox 與 Chrome 開啟 PDF、逐頁截圖，與擷取結果逐題比對，'
+        '50 題的題幹、選項、答案都相同（不是人工逐字校對）。'
+    ),
+}
+SOURCE_REVIEWS['S_IPAS_115_03_L12'] = {
+    'status': 'OFFICIAL',
+    'note': (
+        'iPAS 官方公告試題（115 年第三次，考試日期 2026-11-07，官網 2026-11-19 公告），答案取自 PDF 的答案欄。'
+        'PDF 首頁註明「※相關法規可能修訂，試題參考答案以該次考試公告時之法規內容為準。」'
+        '—— 所以每一題都標時效，valid_as_of 為考試日期。2026-12-24 由 AI 代理用 Firefox 與 Chrome 開啟 PDF、'
+        '逐頁截圖，與擷取結果逐題比對，50 題的題幹、選項、答案都相同（不是人工逐字校對）。第 22 題 (C)'
+        '「不確定分析」、第 41 題的半形問號是 PDF 原樣。'
+    ),
+}
+
 # 參考樣題的兩個來源是同一份 PDF，查核紀錄也是同一份（manifest 裡以網址為鍵，合成一筆）
 SAMPLE_REVIEW = {
     'status': 'OFFICIAL',
@@ -304,6 +350,7 @@ TRIED_AND_REJECTED = {
 # 少了這個，manifest 只能說「我還原了 159 題」，卻證明不了「沒有東西被弄丟」。
 EXPECTED_QUESTION_COUNT = {'S_CHU_06': 100, 'S_CHU_07': 70, 'S_IPAS_115_01_L11': 50, 'S_IPAS_115_01_L12': 50,
                            'S_IPAS_115_02_L11': 50, 'S_IPAS_115_02_L12': 50,
+                           'S_IPAS_115_03_L11': 50, 'S_IPAS_115_03_L12': 50,
                            'S_IPAS_SAMPLE_114_L11': 5, 'S_IPAS_SAMPLE_114_L12': 5}
 
 COLUMN_BOUNDARY = 292.0
@@ -721,6 +768,17 @@ def load_pdf(src_id: str, cache: Path) -> bytes:
         local.write_bytes(data)
     print(f'  ✓ {src_id} sha256 相符 ({len(data)} bytes)')
     return data
+
+
+def dataset_answer(item: dict):
+    """題庫那一題記的答案：單一字母，或任一個都給分的清單（accepted_answers）。"""
+    return item['accepted_answers'] if 'accepted_answers' in item else item.get('answer')
+
+
+def printed_answer(printed: str):
+    """來源答案欄的字 → 與 dataset_answer 同一種寫法。"""
+    keys = ipas_exam_pdf.answer_keys(printed)
+    return keys[0] if len(keys) == 1 else keys
 
 
 def _norm_for_compare(s: str) -> str:
@@ -1177,9 +1235,9 @@ def assemble(extracted: dict, ds: dict) -> dict:
                 if it.get('answer') != ov['corrected_answer']:
                     sys.exit(f'✗ {item_id}: 已列 override（應為 {ov["corrected_answer"]}），'
                              f'但 dataset 實際是 {it.get("answer")}。')
-            elif it.get('answer') != q['answer']:
+            elif dataset_answer(it) != printed_answer(q['answer']):
                 # 沒有列明憑據，卻偷偷跟來源不一樣 —— 這正是要根除的「沒被記錄的偏離」。
-                sys.exit(f'✗ {item_id}: dataset 答案 {it.get("answer")} 與 PDF 的 answer key '
+                sys.exit(f'✗ {item_id}: dataset 答案 {dataset_answer(it)} 與 PDF 的 answer key '
                          f'{q["answer"]} 不同，卻沒有列在 ANSWER_OVERRIDES 裡。'
                          '要推翻來源的答案卡，必須拿得出一手依據。')
 
@@ -1199,7 +1257,7 @@ def assemble(extracted: dict, ds: dict) -> dict:
                 'dataset_text_sha256': ds_hash,
                 'transformations': transformations,
                 'matches_source': canon_h == ds_hash,
-                'dataset_answer': it.get('answer'),
+                'dataset_answer': dataset_answer(it),
             })
 
     entries.sort(key=lambda e: (e['source_id'], e['source_question_number']))

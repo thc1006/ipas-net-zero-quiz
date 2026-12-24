@@ -228,7 +228,7 @@ describe('adapter 不得竄改或丟棄資料', () => {
 
   it('人工審核過的解析必須帶得出來', () => {
     // 154 題練習池全部有解析，先前在 adapter 被丟掉，
-    // 使用者只能改按 AI 重猜一次。
+    // 畫面上一則都看不到。
     const q = toQuizQuestion(baseItem({ explanation: '人工審核解析' }));
     expect(q.explanation).toBe('人工審核解析');
   });

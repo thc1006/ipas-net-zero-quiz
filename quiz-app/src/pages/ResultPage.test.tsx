@@ -1,10 +1,8 @@
 // ResultPage smoke + branch coverage
 // 重點：score 評語分支、stats 渲染、wrongAnswers 分支、handleExport、操作按鈕。
-// AI streaming 路徑需要 puter.js 全 mock，屬整合測試範疇，不在此檔涵蓋。
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import type { QuizResult, QuizQuestion, AnswerRecord } from '../types/quiz';
-import type { AIResponse } from '../utils/ai-helper';
 
 // 在 import ResultPage 前先 mock 資料層，否則 ResultPage import 時會吃真實題庫
 vi.mock('../data/questions', () => {
@@ -63,21 +61,7 @@ vi.mock('../data/questions', () => {
   };
 });
 
-// ai-helper streaming 函式不執行（不寫 AI 測試）
-vi.mock('../utils/ai-helper', () => ({
-  explainQuestionStream: vi.fn(),
-  generateSimilarQuestionStream: vi.fn(),
-}));
-
-// 照抄偵測照常跑，只是記下呼叫次數（驗證每一題的結果只算一次，不在每次重繪時重算）
-vi.mock('../utils/generated-question', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../utils/generated-question')>();
-  return { ...real, echoOfOriginal: vi.fn(real.echoOfOriginal) };
-});
-
 import { ResultPage } from './ResultPage';
-import { generateSimilarQuestionStream } from '../utils/ai-helper';
-import { echoOfOriginal } from '../utils/generated-question';
 
 afterEach(() => {
   cleanup();
@@ -208,7 +192,7 @@ describe('ResultPage', () => {
     expect(screen.queryByText(/錯誤題目/)).toBeNull();
   });
 
-  it('with wrong answers → renders 錯誤題目 section + AI 免責 + 題庫相似題 toggle', () => {
+  it('with wrong answers → renders 錯誤題目 section + 題庫相似題 toggle', () => {
     render(
       <ResultPage
         result={makeResult({
@@ -222,9 +206,6 @@ describe('ResultPage', () => {
       />
     );
     expect(screen.getByText(/錯誤題目 \(1 題\)/)).toBeInTheDocument();
-    expect(screen.getByText(/AI 輔助功能說明/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /AI 解析/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /AI 生成相似題/ })).toBeInTheDocument();
 
     const bankBtn = screen.getByRole('button', { name: /題庫相似題/ });
     fireEvent.click(bankBtn);
@@ -312,165 +293,6 @@ describe('ResultPage', () => {
     );
     // section 仍渲染，但內部沒有 wrong-item
     expect(screen.getByText(/錯誤題目 \(1 題\)/)).toBeInTheDocument();
-  });
-
-  // === AI 生成相似題 render 分支 ===
-  describe('AI 生成相似題 render', () => {
-    function renderWithWrongAnswer() {
-      return render(
-        <ResultPage
-          result={makeResult({
-            score: 0,
-            correctCount: 0,
-            wrongCount: 1,
-            answers: [makeAnswer()],
-          })}
-          onGoHome={() => {}}
-          onRetry={() => {}}
-        />
-      );
-    }
-
-    // 這兩條原本釘的是「低信心度時顯示警示、高信心度時不顯示」。那個分數是
-    // estimateConfidence() 依回覆長度與關鍵詞加減出來的啟發式值，ai-helper 的註解
-    // 已寫明不對使用者呈現。條件式顯示比顯示數值更糟：沒有徽章等於暗示「這題信心高」，
-    // 而我們沒有任何依據講這句話。改為無條件揭露「未經人工審核」，與 AI 解析路徑一致。
-    it('success response → 渲染題目內容，並無條件標示未經人工審核', async () => {
-      const fakeResponse: AIResponse = {
-        success: true,
-        content: '新題目：下列何者屬於範疇一直接排放？\nA. 公務車柴油燃燒\nB. 外購電力',
-        confidence: 0.5,
-        error: '',
-      };
-      vi.mocked(generateSimilarQuestionStream).mockResolvedValueOnce(fakeResponse);
-
-      renderWithWrongAnswer();
-      fireEvent.click(screen.getByRole('button', { name: /AI 生成相似題/ }));
-
-      await waitFor(() => {
-        expect(screen.getByText('AI 生成的新題目（不是上面這一題）')).toBeInTheDocument();
-      });
-      expect(screen.getByText(/新題目：下列何者屬於範疇一直接排放？/)).toBeInTheDocument();
-      expect(screen.getByText(/A\. 公務車柴油燃燒/)).toBeInTheDocument();
-      expect(screen.getAllByText('未經人工審核').length).toBeGreaterThan(0);
-      expect(screen.queryByText(/低信心度/)).not.toBeInTheDocument();
-    });
-
-    it('啟發式分數高時同樣標示未經人工審核（不會因分數高就默默背書）', async () => {
-      vi.mocked(generateSimilarQuestionStream).mockResolvedValueOnce({
-        success: true,
-        content: '高信心題目內容',
-        confidence: 0.9,
-        error: '',
-      });
-
-      renderWithWrongAnswer();
-      fireEvent.click(screen.getByRole('button', { name: /AI 生成相似題/ }));
-
-      await waitFor(() => {
-        expect(screen.getByText('AI 生成的新題目（不是上面這一題）')).toBeInTheDocument();
-      });
-      expect(screen.queryByText(/低信心度/)).not.toBeInTheDocument();
-      expect(screen.getAllByText('未經人工審核').length).toBeGreaterThan(0);
-    });
-
-    // #148：AI 產的題目顯示在原題的錯題卡裡，要標明是另一道新題。說明只講程式知道的事
-    const NOTE = '這是 AI 依同一個概念另外寫的題目，它附的答案只適用於這道 AI 題目。';
-    const ECHO_NOTE =
-      '這道 AI 題目和上面這一題很像。上面這一題的答案以這張卡上的「正確答案」為準，AI 附的答案可能是錯的。';
-    const generate = (content: string) => {
-      vi.mocked(generateSimilarQuestionStream).mockResolvedValueOnce({ success: true, content, confidence: 0.8 });
-      renderWithWrongAnswer();
-      fireEvent.click(screen.getByRole('button', { name: /AI 生成相似題/ }));
-    };
-
-    it('成功時標明是 AI 另外寫的題目，答案只適用於它自己，不說與上面這一題無關', async () => {
-      generate('題目：某工廠的鍋爐燃燒天然氣，屬於哪一類排放？\nA. 類別 1\nB. 類別 2\n正確答案：A');
-      await screen.findByText('AI 生成的新題目（不是上面這一題）');
-      expect(screen.getByText(NOTE)).toBeInTheDocument();
-      expect(screen.getByText(/某工廠的鍋爐燃燒天然氣/)).toBeVisible();
-      expect(screen.queryByText(ECHO_NOTE)).toBeNull();
-      // 比對抓不到換句話說的改寫，所以任何一句都不能保證兩題無關
-      expect(document.querySelector('.ai-response-inline.generated')!.textContent).not.toMatch(/無關/);
-    });
-
-    // 錯題卡的題幹是「測試題目：下列何者為溫室氣體？」；AI 回一道很像的題目、答案是 C
-    const ECHO = '題目：測試題目：下列何者是溫室氣體？\nA. 二氧化碳\nB. 氧氣\nC. 氮氣\nD. 氬氣\n正確答案：C';
-
-    it('AI 的題幹和原題很像：內容照樣顯示，多一句提醒說上面這一題的答案以卡上的正確答案為準', async () => {
-      generate(ECHO);
-      expect(await screen.findByText(ECHO_NOTE)).toBeVisible();
-      expect(screen.getByText(/正確答案：C/)).toBeVisible();
-      expect(screen.getByText(/正確答案：C/).closest('details')).toBeNull();
-      expect(screen.queryByRole('alert')).toBeNull();
-    });
-
-    // 審查重現的誤報：題幹不像，但選項有一行是原題裡的片段
-    it('只有選項或解析裡有原題的片段，不提醒', async () => {
-      generate('題目：某工廠導入新的監測設備後，盤查人員發現電力數據有偏差，下列何者正確處理？\nA. 測試題目：下列何者為溫室氣體\n答案：A');
-      await screen.findByText(NOTE);
-      expect(screen.queryByText(ECHO_NOTE)).toBeNull();
-    });
-
-    // 串流途中不比對：提醒只在結果出來之後出現一次，不會先閃出來又消失
-    it('照抄偵測每一題只算一次：之後重繪（展開題庫相似題）不再重算', async () => {
-      generate(ECHO);
-      await screen.findByText(ECHO_NOTE);
-      const calls = vi.mocked(echoOfOriginal).mock.calls.length;
-      expect(calls).toBeGreaterThan(0);
-      fireEvent.click(screen.getByRole('button', { name: /題庫相似題/ }));
-      fireEvent.click(screen.getByRole('button', { name: /收起題庫相似題/ }));
-      expect(vi.mocked(echoOfOriginal).mock.calls.length).toBe(calls);
-    });
-
-    it('串流途中不出現提醒，結束後才出現', async () => {
-      let finish: (r: AIResponse) => void = () => {};
-      vi.mocked(generateSimilarQuestionStream).mockImplementationOnce((_q, onChunk) => {
-        onChunk(ECHO, false);
-        return new Promise<AIResponse>((resolve) => {
-          finish = resolve;
-        });
-      });
-      renderWithWrongAnswer();
-      fireEvent.click(screen.getByRole('button', { name: /AI 生成相似題/ }));
-      await screen.findByText(/正確答案：C/);
-      expect(screen.getByText(NOTE)).toBeInTheDocument(); // 串流途中也標明是 AI 另外寫的題目
-      expect(screen.queryByText(ECHO_NOTE)).toBeNull();
-      expect(screen.queryByRole('alert')).toBeNull();
-      act(() => finish({ success: true, content: ECHO, confidence: 0.8 }));
-      expect(await screen.findByText(ECHO_NOTE)).toBeInTheDocument();
-    });
-
-    it('failure response → 渲染 ai-error 區塊與錯誤訊息', async () => {
-      vi.mocked(generateSimilarQuestionStream).mockResolvedValueOnce({
-        success: false,
-        content: '',
-        confidence: 0,
-        error: 'AI 服務暫時無法使用',
-      });
-
-      renderWithWrongAnswer();
-      fireEvent.click(screen.getByRole('button', { name: /AI 生成相似題/ }));
-
-      await waitFor(() => {
-        expect(screen.getByText(/AI 服務暫時無法使用/)).toBeInTheDocument();
-      });
-      // 確認進入 error 樣式分支（非成功內容渲染）
-      expect(screen.queryByText(/新題目：/)).not.toBeInTheDocument();
-    });
-
-    it('stream throws → catch 路徑寫入 fallback 錯誤訊息', async () => {
-      vi.mocked(generateSimilarQuestionStream).mockRejectedValueOnce(
-        new Error('network error')
-      );
-
-      renderWithWrongAnswer();
-      fireEvent.click(screen.getByRole('button', { name: /AI 生成相似題/ }));
-
-      await waitFor(() => {
-        expect(screen.getByText(/生成失敗，請稍後再試/)).toBeInTheDocument();
-      });
-    });
   });
 
   // === 最常答錯 weak-section（Refs #64）===
@@ -763,5 +585,42 @@ describe('考試模式的錯題檢討', () => {
     expect(screen.getByLabelText('題庫解析')).toBeInTheDocument();
     expect(screen.getByText('第一段解析。')).toBeInTheDocument();
     expect(screen.getByText('第二段解析。')).toBeInTheDocument();
+  });
+});
+
+describe('錯題卡的解析標明是誰寫的', () => {
+  it.each([
+    ['ai_generated', 'AI 產題解析', '未經人工逐題審核'],
+    ['external_mock', '外部模擬題解析', '第三方撰寫，非本題庫'],
+  ] as const)('練習池 %s：標題與但書跟題目頁一樣，不掛題庫解析的名義', (sourceType, label, caveat) => {
+    const pool = {
+      id: 'pool-x',
+      stem: '練習池的題目',
+      options: [{ key: 'A', text: '甲' }, { key: 'B', text: '乙' }],
+      answer: 'A',
+      subject: '考科1',
+      sourceType: 'practice_pool',
+      year: null,
+      hasAnswer: true,
+      explanation: '練習池的解析',
+      provenance: { source_type: sourceType },
+    } as unknown as QuizQuestion;
+    const answer = {
+      questionId: 'pool-x',
+      selectedAnswer: 'B',
+      correctAnswer: 'A',
+      isCorrect: false,
+      timeSpent: 1,
+      timestamp: 1,
+    } as AnswerRecord;
+    render(
+      <ResultPage
+        result={makeResult({ questions: [pool], answers: [answer], correctCount: 0, wrongCount: 1 })}
+        onGoHome={() => {}}
+        onRetry={() => {}}
+      />
+    );
+    expect(screen.getByRole('region', { name: label })).toHaveTextContent(caveat);
+    expect(screen.queryByText('題庫解析')).toBeNull();
   });
 });
