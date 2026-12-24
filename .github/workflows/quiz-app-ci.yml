@@ -372,9 +372,15 @@ jobs:
     # 映像版本要和 @playwright/test 一致，由 build 工作讀出來；resolute 是 Ubuntu 26.04，與改用映像前的 runner 相同。
     # --user 1001 照 Playwright 的 GitHub Actions 範例（runner 擁有工作目錄的使用者）；
     # --ipc=host 照 Playwright 的 Docker 文件（不加的話 Chromium 可能記憶體不足而當掉）
+    # 和原本的 runner 相比，版面測試的結果不一樣時先看這兩項（2026-12-24 實測）：映像沒有 DejaVu 與 Lato 字型，
+    # 網頁字型沒到時的後備字型可能不同；WebKit 的整頁捲軸 36 次都沒有佔寬度（runner 上有 8 次佔 8px）
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.build.outputs.playwright-version }}-resolute
       options: --user 1001 --ipc=host
+    # 容器工作的預設 shell 是 sh，改回 runner 上的 bash
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
