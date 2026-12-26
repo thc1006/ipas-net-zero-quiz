@@ -27,6 +27,9 @@ package = false
 no-build = true
 # CI 只跑 Linux，專案在 Windows 上開發。required-environments 只對沒有 sdist 的套件生效（uv 的行為）：
 # 有 sdist、缺某個平台 wheel 的版本照樣鎖得進來。兩個平台都有 wheel，由 tests/test_lock_wheels.py 讀 uv.lock 檢查。
+# 只解 CPython（CI 與開發都用它）。不限制的話 uv 會另外分出 PyPy 的解析分支，那個分支找不到可用的
+# pillow wheel，`--upgrade-package cryptography` 因此整個解不開（2026-12-27 實測）。
+environments = ["platform_python_implementation == 'CPython'"]
 required-environments = [
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
