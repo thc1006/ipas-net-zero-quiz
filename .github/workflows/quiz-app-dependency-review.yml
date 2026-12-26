@@ -24,11 +24,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # 目前不擋任何東西：repo 沒有啟用 Dependency graph，這一步一跑就回
-      # 'Dependency review is not supported on this repository' 而失敗，
-      # 再由 continue-on-error 吞掉（放在 step 層級，job 整體才會標 success）。
-      # 要變成真的會擋 PR 的 gate，兩件事都得做：在 repo settings 啟用 Dependency graph，
-      # 並拿掉這裡的 continue-on-error。只做前者，授權或漏洞不合格時 job 仍然是綠的。
+      # 目前不擋任何東西：continue-on-error 放在 step 層級，授權或漏洞不合格時 job 仍然是綠的。
+      # Dependency graph 已於 2026-12-27 啟用；要變成真的會擋 PR 的 gate，拿掉下面的 continue-on-error。
       - name: Dependency Review
         continue-on-error: true
         uses: actions/dependency-review-action@v5
