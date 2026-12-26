@@ -51,7 +51,7 @@ def test_every_locked_package_has_a_wheel_for_ci_and_for_windows():
 
 def test_the_lock_is_resolved_for_cpython_only():
     # pyproject.toml 的 environments 拿掉再重鎖，uv lock --check 與其他測試照樣全綠，
-    # 要到升 cryptography 時才解不開
+    # 要到升 cryptography 或整批升級（uv lock --upgrade）時才解不開
     lock = tomllib.loads(LOCK.read_text(encoding='utf-8'))
     assert lock.get('supported-markers') == ["platform_python_implementation == 'CPython'"]
 
