@@ -59,7 +59,7 @@ tools/ 頂層新增、移除或改名工具時，同時改 `tools/tests/test_off
 - **絕不**在 app 程式 import `integrated_dataset.json`（一律 `virtual:main-bank`），**絕不**調高 `vite.config.ts` 的
   `CRAWLER_FILE_LIMIT`。出貨的檔案（sourcemap、圖片、字型、影音、PDF 除外）超過這個上限時 build 會擋，要拆檔：
   Googlebot 只抓前 2 MB。
-- **絕不**拿掉 `tools/pyproject.toml` 的 `environments`：拿掉後 `cryptography` 升不上去（手動與 Dependabot 都是）。
+- **絕不**拿掉 `tools/pyproject.toml` 的 `environments`：拿掉後 `cryptography` 升不上去（手動指令與 Dependabot 讀的是同一份設定）。
 
 ## 升級規則
 

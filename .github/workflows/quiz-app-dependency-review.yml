@@ -25,7 +25,9 @@ jobs:
         uses: actions/checkout@v7
 
       # 目前不擋任何東西：continue-on-error 放在 step 層級，授權或漏洞不合格時 job 仍然是綠的。
-      # Dependency graph 已於 2026-12-27 啟用；要變成真的會擋 PR 的 gate，拿掉下面的 continue-on-error。
+      # Dependency graph 已於 2026-12-27 啟用。要變成真的會擋合併的 gate，兩件事都得做：拿掉下面的
+      # continue-on-error（只做這件，check 會轉紅但照樣能合併），並在 main 的分支規則把它設成必過
+      # （目前沒有任何必過檢查）。本工作流程有 paths 篩選，設成必過後，沒改到那兩個檔的 PR 會一直停在等待。
       - name: Dependency Review
         continue-on-error: true
         uses: actions/dependency-review-action@v5
