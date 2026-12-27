@@ -10,6 +10,9 @@ version = "0.0.0"
 description = "題庫維運工具（tools/*.py）的相依與測試環境"
 requires-python = ">=3.13"
 dependencies = [
+    # 暫時：GHSA-rr9w-vmjp-9cg9 還沒有正式修正版，先用 Pillow 官方上傳的每夜建置。13.1.0 上 PyPI 後，移除這一行、
+    # 下面的 [[tool.uv.index]] 與 [tool.uv.sources]，再 `uv lock --project tools --upgrade-package pillow`。
+    "pillow>=13.1.0.dev0",
     "pdfplumber>=0.11.10",  # 還原工具與 ipas_exam_pdf.py 的 PDF 擷取
     "pdfminer.six>=20260107",  # pdfplumber 底下的解析器；ipas_exam_pdf.py 直接用它認出 xref 表是它自己重建的
     "pymupdf>=1.28.2",      # fetch_text.py 讀 PDF 來源、ipas_exam_pdf.py 核對字有沒有真的畫出來、
@@ -34,6 +37,15 @@ required-environments = [
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]
+
+# 暫時（見上面 pillow 那一行）。這個索引不附雜湊、上傳時覆蓋同名檔案：uv.lock 釘不住 pillow 的內容。
+[[tool.uv.index]]
+name = "scientific-python-nightly"
+url = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple"
+explicit = true
+
+[tool.uv.sources]
+pillow = { index = "scientific-python-nightly" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
